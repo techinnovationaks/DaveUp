@@ -20,7 +20,7 @@ async function person(name: string): Promise<P> {
   return { id, token };
 }
 
-const req = (p: P | null, method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: unknown) =>
+const req = (p: P | null, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: unknown) =>
   app.inject({ method, url, payload: payload as any, headers: p ? { authorization: `Bearer ${p.token}` } : {} }).then((r) => ({ status: r.statusCode, body: r.body ? r.json() : null }));
 
 async function approveAll(admin: P) {

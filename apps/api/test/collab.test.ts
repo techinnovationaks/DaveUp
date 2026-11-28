@@ -415,12 +415,20 @@ describe("calls", () => {
     expect((await call(ada.token, "POST", `/calls/${callId}/mute`)).body).toEqual({ muted: 2 });
     expect(muted.slice(1).map((m) => m.identity).sort()).toEqual([ben.personId, cy.personId].sort());
 
-    // In a one-to-one chat anyone may call, and nobody moderates.
-    const dm = (await call(cy.token, "POST", "/conversations/direct", { personId: ben.personId })).body.id;
-    const direct = await call(cy.token, "POST", `/conversations/${dm}/calls`, { media: "audio" });
+    // In a one-to-one chat only leaders call: members cannot call each other, a leader can call a member.
+    const peers = (await call(cy.token, "POST", "/conversations/direct", { personId: ben.personId })).body.id;
+    expect((await call(cy.token, "GET", `/conversations/${peers}`)).body.canStartCall).toBe(false);
+    expect((await call(cy.token, "POST", `/conversations/${peers}/calls`, { media: "audio" })).status).toBe(403);
+    const dm = (await call(ada.token, "POST", "/conversations/direct", { personId: cy.personId })).body.id;
+    expect((await call(cy.token, "GET", `/conversations/${dm}`)).body.canStartCall).toBe(false);
+    expect((await call(cy.token, "POST", `/conversations/${dm}/calls`, { media: "audio" })).status).toBe(403);
+    const direct = await call(ada.token, "POST", `/conversations/${dm}/calls`, { media: "audio" });
     expect(direct.status).toBe(201);
     expect(direct.body.canModerate).toBe(false);
-    expect((await call(cy.token, "POST", `/calls/${direct.body.call.id}/mute`, { personId: ben.personId })).status).toBe(403);
+    const answered = await call(cy.token, "POST", `/calls/${direct.body.call.id}/join`);
+    expect(answered.status).toBe(200);
+    expect((await call(cy.token, "POST", `/calls/${direct.body.call.id}/mute`, { personId: ada.personId })).status).toBe(403);
+    await call(ada.token, "POST", `/calls/${direct.body.call.id}/leave`);
     await call(cy.token, "POST", `/calls/${direct.body.call.id}/leave`);
     rooms.set(`daveup-${callId}`, []);
     await call(ada.token, "POST", `/calls/${callId}/leave`);
