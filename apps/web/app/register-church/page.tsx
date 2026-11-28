@@ -68,6 +68,17 @@ export default function RegisterChurch() {
         <Button type="submit" disabled={busy || name.trim().length < 3 || city.trim().length < 2 || !participation}>
           {busy ? "Registering…" : "Register organization"}
         </Button>
+        <p className="mt-4 text-[13px] text-ink-muted">
+          By registering you agree to the{" "}
+          <a href="/terms" className="font-semibold text-brand hover:underline">
+            Terms
+          </a>{" "}
+          and{" "}
+          <a href="/privacy" className="font-semibold text-brand hover:underline">
+            Privacy Policy
+          </a>{" "}
+          for your organization and its members.
+        </p>
       </form>
     </AuthScreen>
   );

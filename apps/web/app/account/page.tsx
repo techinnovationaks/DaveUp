@@ -132,6 +132,12 @@ export default function Account() {
         <NotifyToggle me={me} />
       </Card>
       <Blocked />
+      <Card className="mb-4">
+        <div className="divide-y divide-surface-line">
+          <Row href="/privacy" title="Privacy Policy" sub="How your data is used" />
+          <Row href="/terms" title="Terms and Conditions" sub="Using DaveUp" />
+        </div>
+      </Card>
       <Button
         variant="secondary"
         disabled={busy}

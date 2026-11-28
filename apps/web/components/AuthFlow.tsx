@@ -233,6 +233,17 @@ export function AuthFlow({ mode }: { mode: Mode }) {
           {method === "email" ? "Use phone number instead" : "Use email instead"}
         </button>
       </form>
+      <p className="mt-4 text-center text-[13px] text-ink-muted">
+        By continuing you agree to the{" "}
+        <Link href="/terms" className="font-semibold text-brand hover:underline">
+          Terms
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className="font-semibold text-brand hover:underline">
+          Privacy Policy
+        </Link>
+        .
+      </p>
 
       <div className="mt-6 border-t border-surface-line pt-6 text-center">
         {signup ? (
