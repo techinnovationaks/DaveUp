@@ -170,6 +170,8 @@ export async function churchRoutes(app: FastifyInstance) {
       .set({
         ...(body.fullName !== undefined ? { full_name: body.fullName } : {}),
         ...(body.notifyEmail !== undefined ? { notify_email: body.notifyEmail } : {}),
+        // The first time only: when they agreed.
+        ...(body.acceptTerms ? { terms_accepted_at: sql<Date>`coalesce(terms_accepted_at, now())` } : {}),
         updated_at: new Date(),
       })
       .where("id", "=", personId)
@@ -249,6 +251,7 @@ export async function churchRoutes(app: FastifyInstance) {
         })
         .execute();
       await audit(tx, { churchId: church.id, actorId: personId, action: "church.registered", targetType: "church", targetId: church.id });
+      await tx.updateTable("person").set({ terms_accepted_at: sql<Date>`coalesce(terms_accepted_at, now())` }).where("id", "=", personId).execute();
       // Receipts go to the organization's email unless an administrator changes it in Plan and billing.
       await tx.insertInto("church_billing").values({ church_id: church.id, billing_email: body.email }).onConflict((oc) => oc.column("church_id").doNothing()).execute();
       return church.id;

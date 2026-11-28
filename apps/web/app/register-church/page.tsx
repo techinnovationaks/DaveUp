@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Button, ErrorText, Field, H1, AuthScreen, Loading, TopBar, inputClass } from "@/components/ui";
 import { api, useAction } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { TermsCheckbox } from "@/components/TermsCheckbox";
 
 interface Registered {
   church: { id: string; name: string; city: string; joinCode: string; status: string };
@@ -15,6 +16,7 @@ export default function RegisterChurch() {
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
   const [email, setEmail] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const { busy, error, run } = useAction();
 
   // The organization's email starts as your own.
@@ -26,7 +28,7 @@ export default function RegisterChurch() {
   // Create the organization, then choose its plan (the one picked on the pricing page, if any).
   const submit = () =>
     run(async () => {
-      await api<Registered>("/churches", { method: "POST", body: { name: name.trim(), city: city.trim(), email: email.trim() } });
+      await api<Registered>("/churches", { method: "POST", body: { name: name.trim(), city: city.trim(), email: email.trim(), acceptTerms: true } });
       await reload();
       const plan = new URLSearchParams(window.location.search).get("plan");
       router.replace(`/admin/billing/change${plan ? `?plan=${encodeURIComponent(plan)}` : ""}`);
@@ -54,21 +56,11 @@ export default function RegisterChurch() {
         <Field label="Organization email" hint="For receipts and messages from DaveUp. You can change it later.">
           <input className={inputClass} type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="office@yourorganization.org" />
         </Field>
+        <TermsCheckbox checked={agreed} onChange={setAgreed} forOrg />
         <ErrorText>{error}</ErrorText>
-        <Button type="submit" disabled={busy || name.trim().length < 3 || city.trim().length < 2 || !validEmail}>
+        <Button type="submit" disabled={busy || !agreed || name.trim().length < 3 || city.trim().length < 2 || !validEmail}>
           {busy ? "Setting up…" : "Choose a plan"}
         </Button>
-        <p className="mt-4 text-[13px] text-ink-muted">
-          By continuing you agree to the{" "}
-          <a href="/terms" className="font-semibold text-brand hover:underline">
-            Terms
-          </a>{" "}
-          and{" "}
-          <a href="/privacy" className="font-semibold text-brand hover:underline">
-            Privacy Policy
-          </a>{" "}
-          for your organization and its members.
-        </p>
       </form>
     </AuthScreen>
   );

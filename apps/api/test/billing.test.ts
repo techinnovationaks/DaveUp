@@ -90,7 +90,7 @@ async function church(name: string, memberNames: string[]) {
   const admin = await signIn(`${name} Admin`);
   // Billing emails go to administrators' verified email addresses.
   await ownerDb.updateTable("person").set({ email: `admin-${phoneSeq}@church.example`, email_verified_at: new Date() }).where("id", "=", admin.personId).execute();
-  const c = await call(admin.token, "POST", "/churches", { name, city: "Uyo", email: "org@daveup.test", participation: "both" });
+  const c = await call(admin.token, "POST", "/churches", { name, city: "Uyo", email: "org@daveup.test", acceptTerms: true, participation: "both" });
   expect(c.status).toBe(201);
   const members: Person[] = [];
   for (const n of memberNames) {

@@ -39,9 +39,9 @@ beforeAll(async () => {
   ada = await person("Ada Obi");
   ben = await person("Ben Eze");
   cy = await person("Cy Udo");
-  const g = await req(ada, "POST", "/churches", { email: "org@daveup.test", name: "Grace Chapel", city: "Uyo", participation: "both" });
+  const g = await req(ada, "POST", "/churches", { email: "org@daveup.test", acceptTerms: true, name: "Grace Chapel", city: "Uyo", participation: "both" });
   grace = { id: g.body.church.id, code: g.body.church.joinCode };
-  const h = await req(ben, "POST", "/churches", { email: "org@daveup.test", name: "Hope House", city: "Lagos", participation: "both" });
+  const h = await req(ben, "POST", "/churches", { email: "org@daveup.test", acceptTerms: true, name: "Hope House", city: "Lagos", participation: "both" });
   hope = { id: h.body.church.id, code: h.body.church.joinCode };
 });
 
@@ -143,3 +143,18 @@ describe("blocking", () => {
     expect((await req(cy, "POST", "/blocks", { personId: cy.id })).status).toBe(400);
   });
 });
+
+describe("terms", () => {
+  it("records when someone agrees, and refuses an organization without agreeing", async () => {
+    const p = await person("Tee Terms");
+    expect((await req(p, "POST", "/churches", { name: "No Terms Org", city: "Uyo", email: "o@x.test" })).status).toBe(400);
+    expect((await req(p, "PATCH", "/me", { acceptTerms: true })).status).toBe(200);
+    const first = await ownerDb.selectFrom("person").select("terms_accepted_at").where("id", "=", p.id).executeTakeFirstOrThrow();
+    expect(first.terms_accepted_at).not.toBeNull();
+    await req(p, "PATCH", "/me", { acceptTerms: true });
+    const again = await ownerDb.selectFrom("person").select("terms_accepted_at").where("id", "=", p.id).executeTakeFirstOrThrow();
+    expect(again.terms_accepted_at!.getTime()).toBe(first.terms_accepted_at!.getTime());
+    expect((await req(p, "POST", "/churches", { name: "Terms Org", city: "Uyo", email: "o@x.test", acceptTerms: true })).status).toBe(201);
+  });
+});
+

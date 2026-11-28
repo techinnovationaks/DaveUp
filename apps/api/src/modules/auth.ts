@@ -74,12 +74,12 @@ const GOOGLE_COOKIE = "daveup_google";
 const GOOGLE_FLOW_SECONDS = 600;
 const googleRedirectUri = () => `${config.appUrl}/api/auth/google/callback`;
 
-function packFlow(flow: { state: string; verifier: string; exp: number }): string {
+function packFlow(flow: { state: string; verifier: string; exp: number; terms?: boolean }): string {
   const body = Buffer.from(JSON.stringify(flow)).toString("base64url");
   return `${body}.${hmac(`google-flow:${body}`)}`;
 }
 
-function unpackFlow(value: string | undefined): { state: string; verifier: string; exp: number } | null {
+function unpackFlow(value: string | undefined): { state: string; verifier: string; exp: number; terms?: boolean } | null {
   const [body, mac] = (value ?? "").split(".");
   if (!body || !mac || !safeEqualHex(mac, hmac(`google-flow:${body}`))) return null;
   try {
@@ -134,12 +134,14 @@ export async function authRoutes(app: FastifyInstance) {
   // ---- Google ----
 
   /** Start "Continue with Google": the browser is sent to Google's account chooser. */
-  app.get("/auth/google/start", async (_req, reply) => {
+  app.get("/auth/google/start", async (req, reply) => {
     const google = getGoogle();
     if (!google) return googleFailed(reply, "off");
     const { verifier, challenge } = pkcePair();
     const state = randomBytes(16).toString("base64url");
-    reply.setCookie(GOOGLE_COOKIE, packFlow({ state, verifier, exp: Date.now() + GOOGLE_FLOW_SECONDS * 1000 }), {
+    // Sign-up's checkbox: they agreed to the Terms and Privacy Policy before going to Google.
+    const terms = (req.query as { terms?: string }).terms === "1";
+    reply.setCookie(GOOGLE_COOKIE, packFlow({ state, verifier, exp: Date.now() + GOOGLE_FLOW_SECONDS * 1000, terms }), {
       httpOnly: true,
       sameSite: "lax",
       secure: config.cookieSecure,
@@ -169,6 +171,7 @@ export async function authRoutes(app: FastifyInstance) {
     const token = newSessionToken();
     await ownerDb.transaction().execute(async (tx) => {
       const { person, isNew } = await personForGoogle(tx, profile);
+      if (flow.terms) await tx.updateTable("person").set({ terms_accepted_at: sql<Date>`coalesce(terms_accepted_at, now())` }).where("id", "=", person.id).execute();
       return openSession(tx, person, isNew, token);
     });
     setSessionCookie(reply, token);

@@ -13,6 +13,7 @@ export interface PersonTable {
   notify_email: Generated<boolean>;
   is_super_admin: Generated<boolean>;
   google_sub: string | null;
+  terms_accepted_at: NullableTimestamp;
   created_at: Timestamp;
   updated_at: Timestamp;
 }

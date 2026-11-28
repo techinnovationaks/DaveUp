@@ -7,10 +7,13 @@ import { AuthScreen, Button, ErrorText, Field, H1, LinkButton, Loading, TopBar, 
 import { api, useAction, useApi } from "@/lib/api";
 import { nextStep, useSession } from "@/lib/session";
 import { takeJoinRedirect } from "./OrgSwitcher";
+import { TermsCheckbox } from "./TermsCheckbox";
 
 type Mode = "signin" | "signup";
 type Method = "email" | "phone";
 type Stage = "enter" | "code";
+
+const MUST_AGREE = "Tick the box to agree to the Terms and Conditions and Privacy Policy";
 
 /** Why a Google sign-in came back to this page (the API adds ?google=...). */
 const GOOGLE_PROBLEM: Record<string, string> = {
@@ -38,7 +41,7 @@ function GoogleMark() {
  * text, the G at the left), shaped like DaveUp's own buttons. After a tap it
  * shows that Google is opening, since leaving the page can take a moment.
  */
-function GoogleButton({ label }: { label: string }) {
+function GoogleButton({ label, href, blocked }: { label: string; href: string; blocked?: () => void }) {
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     // Coming back with the browser's Back button restores this page as it was; reset it.
@@ -48,9 +51,12 @@ function GoogleButton({ label }: { label: string }) {
   }, []);
   return (
     <a
-      href="/api/auth/google/start"
+      href={href}
       onClick={(e) => {
-        if (leaving) e.preventDefault();
+        if (blocked) {
+          e.preventDefault();
+          blocked();
+        } else if (leaving) e.preventDefault();
         else setLeaving(true);
       }}
       aria-busy={leaving}
@@ -79,6 +85,7 @@ export function AuthFlow({ mode }: { mode: Mode }) {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const { busy, error, setError, run } = useAction();
 
   const [googleProblem, setGoogleProblem] = useState<string | null>(null);
@@ -94,8 +101,10 @@ export function AuthFlow({ mode }: { mode: Mode }) {
   type SignedIn = { isNew: boolean; needsProfile: boolean };
   const goOn = async (r: SignedIn) => {
     // Save the name given on the sign-up form (an existing account keeps its name).
-    if (signup && r.needsProfile && fullName.trim().length >= 2) {
-      await api("/me", { method: "PATCH", body: { fullName: fullName.trim() } });
+    // and record that the Terms and Privacy Policy were agreed to.
+    if (signup) {
+      const named = r.needsProfile && fullName.trim().length >= 2;
+      await api("/me", { method: "PATCH", body: { ...(named ? { fullName: fullName.trim() } : {}), acceptTerms: true } });
     }
     await reload();
     const me = await api<MeDto>("/me");
@@ -112,6 +121,7 @@ export function AuthFlow({ mode }: { mode: Mode }) {
   const sendCode = () =>
     run(async () => {
       if (signup && fullName.trim().length < 2) throw new Error("Enter your full name");
+      if (signup && !agreed) throw new Error(MUST_AGREE);
       if (method === "email") {
         if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new Error("Enter your email address, for example ada@example.com");
         await api("/auth/email/request", { method: "POST", body: { email } });
@@ -168,7 +178,7 @@ export function AuthFlow({ mode }: { mode: Mode }) {
     );
   }
 
-  const valid = (method === "email" ? email.trim().length >= 5 : phone.trim().length >= 7) && (!signup || fullName.trim().length >= 2);
+  const valid = (method === "email" ? email.trim().length >= 5 : phone.trim().length >= 7) && (!signup || (fullName.trim().length >= 2 && agreed));
 
   return (
     <AuthScreen>
@@ -193,7 +203,11 @@ export function AuthFlow({ mode }: { mode: Mode }) {
         </H1>
         {methods.data?.google && (
           <>
-            <GoogleButton label={signup ? "Sign up with Google" : "Sign in with Google"} />
+            <GoogleButton
+              label={signup ? "Sign up with Google" : "Sign in with Google"}
+              href={signup ? "/api/auth/google/start?terms=1" : "/api/auth/google/start"}
+              blocked={signup && !agreed ? () => setError(MUST_AGREE) : undefined}
+            />
             <div className="my-6 flex items-center gap-3 text-[13px] font-semibold text-ink-faint" aria-hidden="true">
               <span className="h-px flex-1 bg-surface-line" />
               or use your {method === "email" ? "email" : "phone"}
@@ -225,6 +239,7 @@ export function AuthFlow({ mode }: { mode: Mode }) {
             <input className={inputClass} inputMode="tel" autoComplete="tel" placeholder="0803 000 0000" value={phone} onChange={(e) => setPhone(e.target.value)} autoFocus={!signup} />
           </Field>
         )}
+        {signup && <TermsCheckbox checked={agreed} onChange={(v) => (setAgreed(v), v && error === MUST_AGREE && setError(null))} />}
         <ErrorText>{error ?? googleProblem ?? methods.error?.message}</ErrorText>
         <Button type="submit" disabled={busy || !valid}>
           {busy ? "Sending…" : method === "phone" && !phoneOtp ? (signup ? "Create account" : "Sign in") : "Send code"}
@@ -233,6 +248,7 @@ export function AuthFlow({ mode }: { mode: Mode }) {
           {method === "email" ? "Use phone number instead" : "Use email instead"}
         </button>
       </form>
+      {!signup && (
       <p className="mt-4 text-center text-[13px] text-ink-muted">
         By continuing you agree to the{" "}
         <Link href="/terms" className="font-semibold text-brand hover:underline">
@@ -244,6 +260,7 @@ export function AuthFlow({ mode }: { mode: Mode }) {
         </Link>
         .
       </p>
+      )}
 
       <div className="mt-6 border-t border-surface-line pt-6 text-center">
         {signup ? (

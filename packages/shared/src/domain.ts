@@ -66,14 +66,18 @@ export const ProfileUpdateSchema = z
   .object({
     fullName: z.string().trim().min(2).max(120).optional(),
     notifyEmail: z.boolean().optional(),
+    /** The sign-up checkbox: agrees to the Terms and Conditions and Privacy Policy. */
+    acceptTerms: z.literal(true).optional(),
   })
-  .refine((v) => v.fullName !== undefined || v.notifyEmail !== undefined, "Nothing to change");
+  .refine((v) => v.fullName !== undefined || v.notifyEmail !== undefined || v.acceptTerms !== undefined, "Nothing to change");
 
 export const RegisterChurchSchema = z.object({
   name: z.string().trim().min(3).max(120),
   city: z.string().trim().min(2).max(80),
   /** The organization's contact email (for billing receipts and DaveUp). */
   email: EmailSchema,
+  /** The registration checkbox: agrees to the Terms and Conditions and Privacy Policy for the organization. */
+  acceptTerms: z.literal(true, { errorMap: () => ({ message: "Tick the box to agree to the Terms and Conditions and Privacy Policy" }) }),
   /** The founder usually leads and grows; they can change it later. */
   participation: z.enum(PARTICIPATION).default("both"),
   department: z.string().trim().max(80).optional(),
