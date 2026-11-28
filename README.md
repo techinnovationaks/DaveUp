@@ -344,10 +344,14 @@ Pricing is **per leader** (a person who disciples others; migration 0012). Each 
 | Plan | Price per leader | Minimum leaders | Bought |
 |---|---|---|---|
 | Basic | Free: 1 leader, up to 3 members | 1 | Online |
-| Standard | ₦5,000 a month, ₦50,000 a year | 5 | Online |
-| Pro | ₦6,500 a month, ₦65,000 a year | 25 | Online |
+| Standard | ₦5,000 a month, ₦50,000 a year | 1 (up to 24) | Online |
+| Pro | ₦6,500 a month, ₦65,000 a year | 1 (up to 25) | Online |
 | Campus | ₦2,500 a month, ₦25,000 a year | 10 | Talk to us (staff set it) |
 | Network | From ₦4,000 a month (₦3,500 from 500, ₦3,000 from 2,000), annual | 100 | Talk to us (staff set it; 0 seats = no limit) |
+
+A new paid plan starts with 1 to 3 leaders; more can be added once it is active (Standard up to 24, Pro up to 25). Member packs are no longer sold online (staff can still set them).
+
+**Coupons (migration 0014):** DaveUp staff create codes in the staff console (Coupons): a percentage or a Naira amount off the first payment or a number of payments, with an optional expiry date and usage limit. Each organization can use a code once. A code that covers a whole payment starts or renews the plan without a payment page.
 
 "Members" are people in a current discipleship relationship as the disciple; "leaders" are approved disciplers. Departments and cells are unlimited on every plan. Owners and admins who only manage settings do not use a seat. Storage limits, AI drafts and the other add-ons on the pricing page are not enforced or sold yet. Prices and limits are in `packages/shared/src/billing.ts`.
 

@@ -72,7 +72,10 @@ export const ProfileUpdateSchema = z
 export const RegisterChurchSchema = z.object({
   name: z.string().trim().min(3).max(120),
   city: z.string().trim().min(2).max(80),
-  participation: z.enum(PARTICIPATION),
+  /** The organization's contact email (for billing receipts and DaveUp). */
+  email: EmailSchema,
+  /** The founder usually leads and grows; they can change it later. */
+  participation: z.enum(PARTICIPATION).default("both"),
   department: z.string().trim().max(80).optional(),
 });
 

@@ -47,7 +47,7 @@ export default function PaymentReturn() {
   const waiting = result?.status === "pending";
   return (
     <ConsoleScreen narrow>
-      <H1>{ok ? "Thank you" : waiting ? "Waiting for Paystack" : "Payment not completed"}</H1>
+      <H1>{ok ? "Thank you" : waiting ? "Waiting for confirmation" : "Payment not completed"}</H1>
       <Card className="mb-6">
         {ok && <p className="mb-2 text-[20px] font-extrabold text-ok">You are on {PLAN_NAME[result!.plan]}</p>}
         <p className="text-[16px] text-ink">{error ?? result!.message}</p>

@@ -39,9 +39,9 @@ beforeAll(async () => {
   ada = await person("Ada Obi");
   ben = await person("Ben Eze");
   cy = await person("Cy Udo");
-  const g = await req(ada, "POST", "/churches", { name: "Grace Chapel", city: "Uyo", participation: "both" });
+  const g = await req(ada, "POST", "/churches", { email: "org@daveup.test", name: "Grace Chapel", city: "Uyo", participation: "both" });
   grace = { id: g.body.church.id, code: g.body.church.joinCode };
-  const h = await req(ben, "POST", "/churches", { name: "Hope House", city: "Lagos", participation: "both" });
+  const h = await req(ben, "POST", "/churches", { email: "org@daveup.test", name: "Hope House", city: "Lagos", participation: "both" });
   hope = { id: h.body.church.id, code: h.body.church.joinCode };
 });
 

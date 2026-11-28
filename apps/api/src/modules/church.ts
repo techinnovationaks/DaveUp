@@ -227,7 +227,7 @@ export async function churchRoutes(app: FastifyInstance) {
         try {
           church = await tx
             .insertInto("church")
-            .values({ name: body.name, city: body.city, join_code: newJoinCode(), created_by: personId })
+            .values({ name: body.name, city: body.city, contact_email: body.email, join_code: newJoinCode(), created_by: personId })
             .returning("id")
             .executeTakeFirstOrThrow();
         } catch (err) {
@@ -249,6 +249,8 @@ export async function churchRoutes(app: FastifyInstance) {
         })
         .execute();
       await audit(tx, { churchId: church.id, actorId: personId, action: "church.registered", targetType: "church", targetId: church.id });
+      // Receipts go to the organization's email unless an administrator changes it in Plan and billing.
+      await tx.insertInto("church_billing").values({ church_id: church.id, billing_email: body.email }).onConflict((oc) => oc.column("church_id").doNothing()).execute();
       return church.id;
     });
 

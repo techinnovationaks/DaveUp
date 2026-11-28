@@ -78,7 +78,7 @@ export default function Billing() {
           <Pill tone={s.tone}>{s.pill}</Pill>
         </div>
         <div className="mt-4 flex flex-wrap gap-3">
-          <LinkButton href="/admin/billing/change">{b.status === "free" ? "Choose a plan" : "Change plan"}</LinkButton>
+          <LinkButton href="/admin/billing/change">Upgrade</LinkButton>
           {b.status === "canceling" && (
             <Button variant="secondary" disabled={busy} onClick={() => void post("/billing/resume")}>
               Keep my plan

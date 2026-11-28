@@ -19,6 +19,7 @@ import {
   BillingContactSchema,
   BillingSelectionSchema,
   BillingVerifySchema,
+  CouponSchema,
   GRACE_DAYS,
   PLAN_NAME,
   PlanEnquirySchema,
@@ -29,6 +30,9 @@ import {
   limitsFor,
   naira,
   periodPrice,
+  START_MAX_LEADERS,
+  couponDiscount,
+  couponLabel,
   subscriptionLabel,
   unusedCredit,
   type BillingCheckoutDto,
@@ -38,6 +42,7 @@ import {
   type BillingQuoteDto,
   type BillingSelection,
   type BillingVerifyDto,
+  type CouponDto,
   type ChurchPlan,
 } from "@daveup/shared";
 import { config } from "../config";
@@ -151,9 +156,43 @@ interface Quote extends BillingQuoteDto {
   periodStartsAt: Date;
 }
 
-export function quoteFor(b: Billing, sel: BillingSelection, now: Date): Quote {
+type CouponRow = Selectable<DB["coupon"]>;
+
+/**
+ * The coupon behind a code, if this organization may use it now; otherwise
+ * why not. Codes are case-insensitive. Each organization can use a code once.
+ */
+async function couponFor(db: Db, code: string | undefined, churchId: string, now: Date): Promise<{ coupon: CouponRow | null; error: string | null }> {
+  const c = (code ?? "").trim().toUpperCase();
+  if (!c) return { coupon: null, error: null };
+  const row = await db.selectFrom("coupon").selectAll().where("code", "=", c).executeTakeFirst();
+  if (!row || !row.active) return { coupon: null, error: "That code is not valid." };
+  if (row.expires_at && row.expires_at <= now) return { coupon: null, error: "That code has expired." };
+  if (row.max_redemptions !== null && row.redemptions >= row.max_redemptions) return { coupon: null, error: "That code has been used up." };
+  const used = await db.selectFrom("coupon_redemption").select("coupon_id").where("coupon_id", "=", row.id).where("church_id", "=", churchId).executeTakeFirst();
+  if (used) return { coupon: null, error: "Your organization has already used that code." };
+  return { coupon: row, error: null };
+}
+
+export function quoteFor(b: Billing, sel: BillingSelection, now: Date, coupon: CouponRow | null = null, couponError: string | null = null): Quote {
   const price = periodPrice(sel);
-  const none: Quote = { mode: "none", amountKobo: 0, creditKobo: 0, periodPriceKobo: price, effectiveAt: null, periodEnd: null, periodStartsAt: now };
+  const base = { discountKobo: 0, coupon: null, couponError };
+  const none: Quote = { mode: "none", amountKobo: 0, creditKobo: 0, periodPriceKobo: price, effectiveAt: null, periodEnd: null, periodStartsAt: now, ...base };
+  const pay = (amount: number, credit: number): Quote => {
+    const discount = coupon ? couponDiscount(coupon, amount) : 0;
+    return {
+      mode: "pay",
+      amountKobo: amount - discount,
+      creditKobo: credit,
+      periodPriceKobo: price,
+      effectiveAt: now.toISOString(),
+      periodEnd: addInterval(now, sel.interval).toISOString(),
+      periodStartsAt: now,
+      discountKobo: discount,
+      coupon: coupon ? { code: coupon.code, label: couponLabel(coupon) } : null,
+      couponError,
+    };
+  };
 
   if (inPaidPeriod(b, now)) {
     const from = { plan: b.plan, seats: b.seats, memberPacks: b.member_packs, interval: b.interval };
@@ -161,15 +200,18 @@ export function quoteFor(b: Billing, sel: BillingSelection, now: Date): Quote {
     if (same) return none;
     if (changeStartsNow(from, sel)) {
       const credit = unusedCredit(b.period_price_kobo, b.period_start!, b.period_end!, now);
-      const amount = Math.max(price - credit, 0);
-      return { mode: "pay", amountKobo: amount, creditKobo: Math.min(credit, price), periodPriceKobo: price, effectiveAt: now.toISOString(), periodEnd: addInterval(now, sel.interval).toISOString(), periodStartsAt: now };
+      return pay(Math.max(price - credit, 0), Math.min(credit, price));
     }
     return { ...none, mode: "schedule", effectiveAt: b.period_end!.toISOString() };
   }
 
   // Free, granted, in grace, or the paid period has run out: a new period starts when paid.
   if (price === 0) return none;
-  return { mode: "pay", amountKobo: price, creditKobo: 0, periodPriceKobo: price, effectiveAt: now.toISOString(), periodEnd: addInterval(now, sel.interval).toISOString(), periodStartsAt: now };
+  // A new paid plan starts small; leaders can be added once it is active.
+  if (sel.seats > START_MAX_LEADERS) {
+    throw badRequest("START_MAX", `Start with up to ${START_MAX_LEADERS} leaders. You can add more once your plan is active.`);
+  }
+  return pay(price, 0);
 }
 
 // ---------- Applying a payment ----------
@@ -178,6 +220,74 @@ export function quoteFor(b: Billing, sel: BillingSelection, now: Date): Quote {
  * Apply a Paystack transaction to its payment. Idempotent: safe to call from
  * the return page, the webhook and the background check for the same payment.
  */
+/**
+ * A payment has succeeded (confirmed by Paystack, or covered in full by a
+ * coupon): start or renew the plan, record a coupon's use, and send the receipt.
+ */
+async function applyPaid(tx: Db, p: Selectable<DB["billing_payment"]>, paidAt: Date, txn: PaystackTxn | null): Promise<void> {
+  const b = await billingRow(tx, p.church_id, true);
+  const start = p.period_start ?? paidAt;
+  const end = addInterval(start, p.interval);
+  const auth = txn?.authorization?.reusable ? { auth_code: txn.authorization.code, auth_label: txn.authorization.label } : {};
+  // Coupons: a checkout starts using one; each renewal it discounts uses up one payment.
+  let couponState: { coupon_id: string | null; coupon_payments_left: number } = { coupon_id: b.coupon_id, coupon_payments_left: b.coupon_payments_left };
+  if (p.coupon_id && p.kind === "checkout") {
+    const c = await tx.selectFrom("coupon").select(["payments"]).where("id", "=", p.coupon_id).executeTakeFirstOrThrow();
+    await tx.insertInto("coupon_redemption").values({ coupon_id: p.coupon_id, church_id: p.church_id, payment_id: p.id }).onConflict((oc) => oc.doNothing()).execute();
+    await tx.updateTable("coupon").set((eb) => ({ redemptions: eb("redemptions", "+", 1) })).where("id", "=", p.coupon_id).execute();
+    couponState = c.payments > 1 ? { coupon_id: p.coupon_id, coupon_payments_left: c.payments - 1 } : { coupon_id: null, coupon_payments_left: 0 };
+  } else if (p.coupon_id && p.kind === "renewal") {
+    const left = Math.max(0, b.coupon_payments_left - 1);
+    couponState = left > 0 ? { coupon_id: p.coupon_id, coupon_payments_left: left } : { coupon_id: null, coupon_payments_left: 0 };
+  } else if (p.kind === "checkout") {
+    couponState = { coupon_id: null, coupon_payments_left: 0 };
+  }
+  await tx
+    .updateTable("church_billing")
+    .set({
+      ...FREE,
+      status: "active",
+      plan: p.plan,
+      seats: p.seats,
+      member_packs: p.member_packs,
+      interval: p.interval,
+      period_start: start,
+      period_end: end,
+      period_price_kobo: p.period_price_kobo,
+      reminded_at: null,
+      paystack_customer: txn?.customerCode ?? b.paystack_customer,
+      ...auth,
+      ...couponState,
+      updated_at: new Date(),
+    })
+    .where("church_id", "=", p.church_id)
+    .execute();
+  await tx
+    .updateTable("billing_payment")
+    .set({ status: "success", paid_at: paidAt, channel: txn?.channel ?? "coupon", paystack_id: txn?.id ?? null, period_start: start, period_end: end, failure: null })
+    .where("id", "=", p.id)
+    .execute();
+  await syncChurch(tx, p.church_id);
+  await audit(tx, {
+    churchId: p.church_id,
+    actorId: p.created_by,
+    action: "billing.paid",
+    targetType: "payment",
+    targetId: p.id,
+    data: { plan: p.plan, interval: p.interval, seats: p.seats, memberPacks: p.member_packs, amountKobo: p.amount_kobo, discountKobo: p.discount_kobo, kind: p.kind, channel: txn?.channel ?? "coupon" },
+  });
+  const church = await tx.selectFrom("church").select("name").where("id", "=", p.church_id).executeTakeFirstOrThrow();
+  await notify(tx, p.church_id, await adminIds(tx, p.church_id), "billing.paid", {
+    churchName: church.name,
+    planName: subscriptionLabel(p.plan, p.seats, p.member_packs),
+    amount: naira(p.amount_kobo),
+    interval: p.interval,
+    periodEnd: end.toISOString(),
+    reference: p.reference,
+    renewal: p.kind === "renewal",
+  });
+}
+
 export async function settlePayment(reference: string, txn: PaystackTxn): Promise<BillingVerifyDto["status"] | "unknown"> {
   return ownerDb.transaction().execute(async (tx) => {
     const p = await tx.selectFrom("billing_payment").selectAll().where("reference", "=", reference).forUpdate().executeTakeFirst();
@@ -190,54 +300,7 @@ export async function settlePayment(reference: string, txn: PaystackTxn): Promis
         console.error(`[billing] amount mismatch on ${reference}: got ${txn.currency} ${txn.amountKobo}, expected ${p.amount_kobo}`);
         return "failed";
       }
-      const paidAt = txn.paidAt ? new Date(txn.paidAt) : new Date();
-      const b = await billingRow(tx, p.church_id, true);
-      const start = p.period_start ?? paidAt;
-      const end = addInterval(start, p.interval);
-      const auth = txn.authorization?.reusable ? { auth_code: txn.authorization.code, auth_label: txn.authorization.label } : {};
-      await tx
-        .updateTable("church_billing")
-        .set({
-          ...FREE,
-          status: "active",
-          plan: p.plan,
-          seats: p.seats,
-          member_packs: p.member_packs,
-          interval: p.interval,
-          period_start: start,
-          period_end: end,
-          period_price_kobo: p.period_price_kobo,
-          reminded_at: null,
-          paystack_customer: txn.customerCode ?? b.paystack_customer,
-          ...auth,
-          updated_at: new Date(),
-        })
-        .where("church_id", "=", p.church_id)
-        .execute();
-      await tx
-        .updateTable("billing_payment")
-        .set({ status: "success", paid_at: paidAt, channel: txn.channel, paystack_id: txn.id, period_start: start, period_end: end, failure: null })
-        .where("id", "=", p.id)
-        .execute();
-      await syncChurch(tx, p.church_id);
-      await audit(tx, {
-        churchId: p.church_id,
-        actorId: p.created_by,
-        action: "billing.paid",
-        targetType: "payment",
-        targetId: p.id,
-        data: { plan: p.plan, interval: p.interval, seats: p.seats, memberPacks: p.member_packs, amountKobo: p.amount_kobo, kind: p.kind, channel: txn.channel },
-      });
-      const church = await tx.selectFrom("church").select("name").where("id", "=", p.church_id).executeTakeFirstOrThrow();
-      await notify(tx, p.church_id, await adminIds(tx, p.church_id), "billing.paid", {
-        churchName: church.name,
-        planName: subscriptionLabel(p.plan, p.seats, p.member_packs),
-        amount: naira(p.amount_kobo),
-        interval: p.interval,
-        periodEnd: end.toISOString(),
-        reference: p.reference,
-        renewal: p.kind === "renewal",
-      });
+      await applyPaid(tx, p, txn.paidAt ? new Date(txn.paidAt) : new Date(), txn);
       return "success";
     }
 
@@ -334,28 +397,38 @@ async function claimCharge(now: Date): Promise<{ b: Billing; reference: string; 
       await audit(tx, { churchId: b.church_id, actorId: null, action: "billing.ended", targetType: "church", targetId: b.church_id, data: { reason: "moved to Basic" } });
       return "again";
     }
+    // A coupon still running takes its discount off this renewal too.
+    const coupon = b.coupon_id && b.coupon_payments_left > 0 ? await tx.selectFrom("coupon").selectAll().where("id", "=", b.coupon_id).executeTakeFirst() : undefined;
+    const discount = coupon ? couponDiscount(coupon, price) : 0;
+    const amount = price - discount;
+    const reference = newReference();
+    const values = {
+      church_id: b.church_id,
+      reference,
+      kind: "renewal" as const,
+      plan: target.plan,
+      interval: target.interval,
+      seats: target.seats,
+      member_packs: target.memberPacks,
+      amount_kobo: amount,
+      period_price_kobo: price,
+      coupon_id: coupon?.id ?? null,
+      discount_kobo: discount,
+      period_start: renewingOnTime ? b.period_end : null,
+    };
+    if (amount === 0) {
+      // Covered in full by the coupon: renew without charging anything.
+      const pay = await tx.insertInto("billing_payment").values(values).returningAll().executeTakeFirstOrThrow();
+      await applyPaid(tx, pay, now, null);
+      return "again";
+    }
     const email = await payerEmail(tx, b);
     if (!b.auth_code || !email) {
       if (renewingOnTime) await toGrace(tx, b, now, "billing.renew_due");
       return "again";
     }
-    const reference = newReference();
-    await tx
-      .insertInto("billing_payment")
-      .values({
-        church_id: b.church_id,
-        reference,
-        kind: "renewal",
-        plan: target.plan,
-        interval: target.interval,
-        seats: target.seats,
-        member_packs: target.memberPacks,
-        amount_kobo: price,
-        period_price_kobo: price,
-        period_start: renewingOnTime ? b.period_end : null,
-      })
-      .execute();
-    return { b, reference, amountKobo: price, email };
+    await tx.insertInto("billing_payment").values(values).execute();
+    return { b, reference, amountKobo: amount, email };
   });
 }
 
@@ -512,8 +585,10 @@ export async function billingRoutes(app: FastifyInstance) {
   app.post("/billing/quote", async (req): Promise<BillingQuoteDto> => {
     const ctx = await requireAdmin(req);
     const sel = parse(BillingSelectionSchema, req.body);
+    const now = new Date();
     const b = await billingRow(ownerDb, ctx.membership.churchId);
-    const { periodStartsAt: _, ...q } = quoteFor(b, sel, new Date());
+    const { coupon, error } = await couponFor(ownerDb, sel.couponCode, ctx.membership.churchId, now);
+    const { periodStartsAt: _, ...q } = quoteFor(b, sel, now, coupon, error);
     return q;
   });
 
@@ -526,7 +601,9 @@ export async function billingRoutes(app: FastifyInstance) {
 
     const prepared = await ownerDb.transaction().execute(async (tx) => {
       const b = await billingRow(tx, churchId, true);
-      const q = quoteFor(b, sel, now);
+      const { coupon, error: couponError } = await couponFor(tx, sel.couponCode, churchId, now);
+      if (couponError) throw badRequest("COUPON", couponError);
+      const q = quoteFor(b, sel, now, coupon, null);
       if (q.mode === "none") return { mode: "none" as const };
       if (q.mode === "schedule") {
         const toFree = sel.plan === "basic";
@@ -542,30 +619,36 @@ export async function billingRoutes(app: FastifyInstance) {
         await audit(tx, { churchId, actorId: ctx.personId, action: toFree ? "billing.cancelled" : "billing.change_scheduled", targetType: "church", targetId: churchId, data: { ...sel, from: b.period_end?.toISOString() } });
         return { mode: "schedule" as const };
       }
+      const reference = newReference();
+      const values = {
+        church_id: churchId,
+        reference,
+        kind: "checkout" as const,
+        plan: sel.plan,
+        interval: sel.interval,
+        seats: sel.seats,
+        member_packs: sel.memberPacks,
+        amount_kobo: q.amountKobo,
+        period_price_kobo: q.periodPriceKobo,
+        coupon_id: coupon?.id ?? null,
+        discount_kobo: q.discountKobo,
+        created_by: ctx.personId,
+      };
+      if (q.amountKobo === 0) {
+        // Covered in full by the coupon (or credit): start the plan without a payment page.
+        const pay = await tx.insertInto("billing_payment").values(values).returningAll().executeTakeFirstOrThrow();
+        await applyPaid(tx, pay, now, null);
+        return { mode: "free" as const, reference };
+      }
       if (!getPaystack()) throw paymentsOff();
       const email = await payerEmail(tx, b, ctx.personId);
-      if (!email) throw badRequest("NO_BILLING_EMAIL", "Add a billing email first. Paystack sends the receipt there.");
-      const reference = newReference();
-      const payment = await tx
-        .insertInto("billing_payment")
-        .values({
-          church_id: churchId,
-          reference,
-          kind: "checkout",
-          plan: sel.plan,
-          interval: sel.interval,
-          seats: sel.seats,
-          member_packs: sel.memberPacks,
-          amount_kobo: q.amountKobo,
-          period_price_kobo: q.periodPriceKobo,
-          created_by: ctx.personId,
-        })
-        .returning("id")
-        .executeTakeFirstOrThrow();
+      if (!email) throw badRequest("NO_BILLING_EMAIL", "Add a billing email first. The receipt goes there.");
+      const payment = await tx.insertInto("billing_payment").values(values).returning("id").executeTakeFirstOrThrow();
       await audit(tx, { churchId, actorId: ctx.personId, action: "billing.checkout_started", targetType: "payment", targetId: payment.id, data: { ...sel, amountKobo: q.amountKobo } });
       return { mode: "pay" as const, reference, email, amountKobo: q.amountKobo, paymentId: payment.id };
     });
 
+    if (prepared.mode === "free") return { mode: "none", authorizationUrl: null, reference: prepared.reference };
     if (prepared.mode !== "pay") return { mode: prepared.mode, authorizationUrl: null, reference: null };
     try {
       const { authorizationUrl } = await getPaystack()!.initialize({
@@ -779,6 +862,64 @@ export async function billingRoutes(app: FastifyInstance) {
       });
     });
     return billingDto(id);
+  });
+
+  // ---------- Coupons (DaveUp staff) ----------
+
+  const couponDto = (c: CouponRow): CouponDto => ({
+    id: c.id,
+    code: c.code,
+    kind: c.kind,
+    value: c.value,
+    payments: c.payments,
+    expiresAt: c.expires_at?.toISOString() ?? null,
+    maxRedemptions: c.max_redemptions,
+    redemptions: c.redemptions,
+    active: c.active,
+    note: c.note,
+    createdAt: c.created_at.toISOString(),
+  });
+
+  app.get("/staff/coupons", async (req): Promise<CouponDto[]> => {
+    await requireSuperAdmin(req);
+    const rows = await ownerDb.selectFrom("coupon").selectAll().orderBy("created_at", "desc").limit(200).execute();
+    return rows.map(couponDto);
+  });
+
+  app.post("/staff/coupons", async (req, reply): Promise<CouponDto> => {
+    const auth = await requireSuperAdmin(req);
+    const b = parse(CouponSchema, req.body);
+    if (b.kind === "percent" && (b.value > 100 || !Number.isInteger(b.value))) throw badRequest("BAD_PERCENT", "A percentage must be a whole number from 1 to 100");
+    const value = b.kind === "percent" ? b.value : Math.round(b.value * 100);
+    const exists = await ownerDb.selectFrom("coupon").select("id").where("code", "=", b.code).executeTakeFirst();
+    if (exists) throw conflict("CODE_TAKEN", "That code already exists");
+    const row = await ownerDb
+      .insertInto("coupon")
+      .values({
+        code: b.code,
+        kind: b.kind,
+        value,
+        payments: b.payments,
+        expires_at: b.expiresOn ? new Date(`${b.expiresOn}T23:59:59+01:00`) : null,
+        max_redemptions: b.maxRedemptions ?? null,
+        note: b.note || null,
+        created_by: auth.personId,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    await audit(ownerDb, { churchId: null, actorId: auth.personId, action: "staff.coupon_created", targetType: "coupon", targetId: row.id, data: { code: row.code } });
+    reply.code(201);
+    return couponDto(row);
+  });
+
+  app.put("/staff/coupons/:id", async (req): Promise<CouponDto> => {
+    const auth = await requireSuperAdmin(req);
+    const { id } = parse(z.object({ id: z.string().uuid() }), req.params);
+    const { active } = parse(z.object({ active: z.boolean() }), req.body);
+    const row = await ownerDb.updateTable("coupon").set({ active }).where("id", "=", id).returningAll().executeTakeFirst();
+    if (!row) throw notFound("Coupon not found");
+    await audit(ownerDb, { churchId: null, actorId: auth.personId, action: active ? "staff.coupon_on" : "staff.coupon_off", targetType: "coupon", targetId: id, data: { code: row.code } });
+    return couponDto(row);
   });
 
   app.get("/staff/churches/:id/billing", async (req): Promise<BillingDto> => {

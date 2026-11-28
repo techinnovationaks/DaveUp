@@ -35,6 +35,8 @@ export interface PlanInfo {
   leaderYearKobo: number;
   /** Fewest leader seats on this plan. */
   minLeaders: number;
+  /** Most leader seats on this plan (null: agreed with DaveUp). */
+  maxLeaders: number | null;
   /** Storage, in GB: total for Basic, per leader otherwise. */
   storageGb: number;
   /** Bought online (otherwise: talk to DaveUp). */
@@ -42,12 +44,15 @@ export interface PlanInfo {
 }
 
 export const PLAN_INFO: Record<ChurchPlan, PlanInfo> = {
-  basic: { leaderMonthKobo: 0, leaderYearKobo: 0, minLeaders: 1, storageGb: 1, selfServe: true },
-  standard: { leaderMonthKobo: 5_000_00, leaderYearKobo: 50_000_00, minLeaders: 5, storageGb: 2, selfServe: true },
-  pro: { leaderMonthKobo: 6_500_00, leaderYearKobo: 65_000_00, minLeaders: 25, storageGb: 5, selfServe: true },
-  campus: { leaderMonthKobo: 2_500_00, leaderYearKobo: 25_000_00, minLeaders: 10, storageGb: 2, selfServe: false },
-  network: { leaderMonthKobo: 4_000_00, leaderYearKobo: 40_000_00, minLeaders: 100, storageGb: 5, selfServe: false },
+  basic: { leaderMonthKobo: 0, leaderYearKobo: 0, minLeaders: 1, maxLeaders: 1, storageGb: 1, selfServe: true },
+  standard: { leaderMonthKobo: 5_000_00, leaderYearKobo: 50_000_00, minLeaders: 1, maxLeaders: 24, storageGb: 2, selfServe: true },
+  pro: { leaderMonthKobo: 6_500_00, leaderYearKobo: 65_000_00, minLeaders: 1, maxLeaders: 25, storageGb: 5, selfServe: true },
+  campus: { leaderMonthKobo: 2_500_00, leaderYearKobo: 25_000_00, minLeaders: 10, maxLeaders: null, storageGb: 2, selfServe: false },
+  network: { leaderMonthKobo: 4_000_00, leaderYearKobo: 40_000_00, minLeaders: 100, maxLeaders: null, storageGb: 5, selfServe: false },
 };
+
+/** A new paid plan starts with at most this many leaders; more can be added once it is active. */
+export const START_MAX_LEADERS = 3;
 
 /** Network's lower per-leader prices for larger agreements (monthly, kobo). */
 export const NETWORK_TIERS = [
@@ -150,13 +155,17 @@ export const BillingSelectionSchema = z
     plan: z.enum(SELF_SERVE_PLANS),
     interval: z.enum(BILLING_INTERVALS),
     seats: z.number().int().min(1).max(MAX_SEATS),
-    memberPacks: z.number().int().min(0).max(MAX_MEMBER_PACKS),
+    memberPacks: z.number().int().min(0).max(MAX_MEMBER_PACKS).default(0),
+    /** A coupon code to apply (staff-made). */
+    couponCode: z.string().trim().toUpperCase().max(32).optional().or(z.literal("")),
   })
   .superRefine((s, ctx) => {
     if (s.plan === "basic") {
       if (s.seats !== 1 || s.memberPacks !== 0) ctx.addIssue({ code: "custom", path: ["seats"], message: "Basic is 1 leader and up to 3 members" });
     } else if (s.seats < PLAN_INFO[s.plan].minLeaders) {
-      ctx.addIssue({ code: "custom", path: ["seats"], message: `${PLAN_NAME[s.plan]} starts at ${PLAN_INFO[s.plan].minLeaders} leaders` });
+      ctx.addIssue({ code: "custom", path: ["seats"], message: `${PLAN_NAME[s.plan]} starts at ${PLAN_INFO[s.plan].minLeaders} leader` });
+    } else if (PLAN_INFO[s.plan].maxLeaders !== null && s.seats > PLAN_INFO[s.plan].maxLeaders!) {
+      ctx.addIssue({ code: "custom", path: ["seats"], message: `${PLAN_NAME[s.plan]} allows up to ${PLAN_INFO[s.plan].maxLeaders} leaders` });
     }
   });
 export type BillingSelection = z.infer<typeof BillingSelectionSchema>;
@@ -234,6 +243,11 @@ export interface BillingQuoteDto {
   mode: "pay" | "schedule" | "none";
   amountKobo: number;
   creditKobo: number;
+  /** Taken off by a coupon. */
+  discountKobo: number;
+  /** The coupon that applies, or why the code entered does not. */
+  coupon: { code: string; label: string } | null;
+  couponError: string | null;
   periodPriceKobo: number;
   /** When a scheduled change starts, or when the new period would end. */
   effectiveAt: string | null;
@@ -251,4 +265,45 @@ export interface BillingVerifyDto {
   status: "success" | "pending" | "failed" | "abandoned";
   message: string;
   plan: ChurchPlan;
+}
+
+// ---------- Coupons ----------
+
+export const CouponSchema = z.object({
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{3,32}$/, "Use 3 to 32 letters, numbers or dashes"),
+  kind: z.enum(["percent", "amount"]),
+  /** percent: 1 to 100. amount: Naira off (converted to kobo by the API). */
+  value: z.number().positive(),
+  /** How many payments it discounts: 1 = the first payment only. */
+  payments: z.number().int().min(1).max(36).default(1),
+  expiresOn: z.string().date().optional().or(z.literal("")),
+  maxRedemptions: z.number().int().positive().optional().nullable(),
+  note: z.string().trim().max(200).optional().or(z.literal("")),
+});
+
+export interface CouponDto {
+  id: string;
+  code: string;
+  kind: "percent" | "amount";
+  /** percent: 1 to 100; amount: kobo. */
+  value: number;
+  payments: number;
+  expiresAt: string | null;
+  maxRedemptions: number | null;
+  redemptions: number;
+  active: boolean;
+  note: string | null;
+  createdAt: string;
+}
+
+/** "20% off the first payment", "₦5,000 off 3 payments". */
+export function couponLabel(c: { kind: "percent" | "amount"; value: number; payments: number }): string {
+  const off = c.kind === "percent" ? `${c.value}% off` : `${naira(c.value)} off`;
+  return c.payments === 1 ? `${off} the first payment` : `${off} ${c.payments} payments`;
+}
+
+/** The discount a coupon gives on one payment, in kobo (never more than the payment). */
+export function couponDiscount(c: { kind: "percent" | "amount"; value: number }, amountKobo: number): number {
+  const d = c.kind === "percent" ? Math.floor((amountKobo * c.value) / 100) : c.value;
+  return Math.max(0, Math.min(amountKobo, d));
 }

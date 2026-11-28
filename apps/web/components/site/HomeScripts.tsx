@@ -203,6 +203,19 @@ export function HomeScripts() {
     };
   }, []);
 
+  // Signed in already: plan buttons go to billing for administrators, or to
+  // creating an organization (then billing) for everyone else.
+  useEffect(() => {
+    if (loading || !me) return;
+    const admin = !!me.membership?.isAdmin && me.membership.status === "approved";
+    document.querySelectorAll<HTMLAnchorElement>(".dvh a[data-plan]").forEach((a) => {
+      const plan = a.dataset.plan!;
+      if (plan === "basic") a.href = admin ? "/admin/billing" : nextStep(me);
+      else if (plan === "campus" || plan === "network") a.href = admin ? `/admin/billing/talk?plan=${plan}` : `/register-church?plan=${plan}`;
+      else a.href = admin ? `/admin/billing/change?plan=${plan}` : `/register-church?plan=${plan}`;
+    });
+  }, [me, loading]);
+
   // Signed in already: the header's buttons open the app instead.
   useEffect(() => {
     if (loading || !me) return;

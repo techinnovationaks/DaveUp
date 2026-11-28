@@ -63,7 +63,7 @@ async function emailSignIn(email: string, name: string): Promise<Person> {
 /** A church with an admin and approved members. */
 async function church(name: string, memberNames: string[]) {
   const admin = await signIn(`${name} Admin`);
-  const c = await call(admin.token, "POST", "/churches", { name, city: "Uyo", participation: "both" });
+  const c = await call(admin.token, "POST", "/churches", { name, city: "Uyo", email: "org@daveup.test", participation: "both" });
   expect(c.status).toBe(201);
   const members: Person[] = [];
   for (const n of memberNames) {

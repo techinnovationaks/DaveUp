@@ -123,7 +123,7 @@ describe("core discipleship loop", () => {
 
   it("registers a church; the registrant is its admin", async () => {
     admin = await signIn("Admin Person");
-    const r = await call(admin.token, "POST", "/churches", { name: "Test Church", city: "Uyo", participation: "both" });
+    const r = await call(admin.token, "POST", "/churches", { email: "org@daveup.test", name: "Test Church", city: "Uyo", participation: "both" });
     expect(r.status).toBe(201);
     joinCode = r.body.church.joinCode;
     churchId = r.body.church.id;
@@ -244,7 +244,7 @@ describe("core discipleship loop", () => {
 
   it("row-level security isolates churches", async () => {
     const otherAdmin = await signIn("Other Admin");
-    const other = await call(otherAdmin.token, "POST", "/churches", { name: "Other Church", city: "Lagos", participation: "both" });
+    const other = await call(otherAdmin.token, "POST", "/churches", { email: "org@daveup.test", name: "Other Church", city: "Lagos", participation: "both" });
     const seenFromOther = await withTenant(other.body.church.id, (tx) => tx.selectFrom("relationship").select("id").execute());
     expect(seenFromOther).toEqual([]);
     const seenFromOwn = await withTenant(churchId, (tx) => tx.selectFrom("relationship").select("id").execute());
@@ -304,7 +304,7 @@ describe("monthly cycle, growth plan and meetings", () => {
 
   it("sets up an active pair in a new church", async () => {
     lead = await signIn("Lead Pastor");
-    const church = await call(lead.token, "POST", "/churches", { name: "Cycle Church", city: "Calabar", participation: "both" });
+    const church = await call(lead.token, "POST", "/churches", { email: "org@daveup.test", name: "Cycle Church", city: "Calabar", participation: "both" });
     await call(lead.token, "POST", "/discipler-status/request");
     const reqId = (await call(lead.token, "GET", "/admin/approvals")).body.disciplerRequests[0].id;
     await call(lead.token, "POST", `/admin/discipler-status/${reqId}/approve`, {});
@@ -327,7 +327,7 @@ describe("monthly cycle, growth plan and meetings", () => {
     expect((await call(member.token, "GET", `/relationships/${relId}`)).body.status).toBe("active");
 
     stranger = await signIn("Other Church Admin");
-    otherChurchId = (await call(stranger.token, "POST", "/churches", { name: "Elsewhere", city: "Aba", participation: "both" })).body.church.id;
+    otherChurchId = (await call(stranger.token, "POST", "/churches", { email: "org@daveup.test", name: "Elsewhere", city: "Aba", participation: "both" })).body.church.id;
   });
 
   it("opens no check in the first weeks, then a 12-question check a week before it is due", async () => {
@@ -506,7 +506,7 @@ describe("church console member management", () => {
 
   it("sets up a church with three approved members", async () => {
     admin = await signIn("Console Admin");
-    code = (await call(admin.token, "POST", "/churches", { name: "Console Church", city: "Ikot Ekpene", participation: "both" })).body.church.joinCode;
+    code = (await call(admin.token, "POST", "/churches", { email: "org@daveup.test", name: "Console Church", city: "Ikot Ekpene", participation: "both" })).body.church.joinCode;
     b = await signIn("Bola Discipler");
     c = await signIn("Chidi Member");
     d = await signIn("Dayo Member");
@@ -671,7 +671,7 @@ describe("email sign-in and notifications", () => {
   it("queues notifications with the change and delivers them by email", async () => {
     await drain();
     emails.length = 0;
-    const code = (await call(ada.token, "POST", "/churches", { name: "Email Church", city: "Abuja", participation: "both" })).body.church.joinCode;
+    const code = (await call(ada.token, "POST", "/churches", { email: "org@daveup.test", name: "Email Church", city: "Abuja", participation: "both" })).body.church.joinCode;
     await call(ben.token, "POST", "/churches/join", { code, participation: "grow" });
     expect(emails).toHaveLength(0); // queued, not sent during the request
     await drain();

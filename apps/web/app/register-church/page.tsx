@@ -1,9 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Participation } from "@daveup/shared";
-import { Button, Card, ErrorText, Field, H1, AuthScreen, Loading, TopBar, inputClass } from "@/components/ui";
-import { ParticipationPicker } from "@/components/ParticipationPicker";
+import { Button, ErrorText, Field, H1, AuthScreen, Loading, TopBar, inputClass } from "@/components/ui";
 import { api, useAction } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
@@ -16,60 +14,52 @@ export default function RegisterChurch() {
   const { me, loading, reload } = useSession();
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
-  const [participation, setParticipation] = useState<Participation | null>(null);
-  const [done, setDone] = useState<Registered | null>(null);
+  const [email, setEmail] = useState("");
   const { busy, error, run } = useAction();
 
+  // The organization's email starts as your own.
+  useEffect(() => {
+    if (me?.person.email && !email) setEmail(me.person.email);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me]);
+
+  // Create the organization, then choose its plan (the one picked on the pricing page, if any).
   const submit = () =>
     run(async () => {
-      setDone(await api<Registered>("/churches", { method: "POST", body: { name: name.trim(), city: city.trim(), participation } }));
+      await api<Registered>("/churches", { method: "POST", body: { name: name.trim(), city: city.trim(), email: email.trim() } });
       await reload();
+      const plan = new URLSearchParams(window.location.search).get("plan");
+      router.replace(`/admin/billing/change${plan ? `?plan=${encodeURIComponent(plan)}` : ""}`);
     });
 
-  // The homepage's "Create an organization" links here; signed-out visitors create an account first.
+  // Signed-out visitors create an account first, then come back here.
   useEffect(() => {
     if (!loading && !me) router.replace("/signup");
   }, [loading, me, router]);
 
   if (loading || !me) return <Loading />;
-
-  if (done) {
-    return (
-      <AuthScreen>
-        <H1 sub="You are the administrator. Share this code so members can join.">Your organization is set up</H1>
-        <Card className="mb-4 text-center">
-          <p className="text-[14px] text-ink-muted">{done.church.name}</p>
-          <p className="mt-2 font-mono text-[34px] font-extrabold tracking-[0.25em] text-ink">{done.church.joinCode}</p>
-          <p className="mt-2 text-[13px] text-ink-muted">Organization code. You can find it later under Organization.</p>
-        </Card>
-        <Card tone="soft" className="mb-6">
-          <p className="text-[15px] text-ink">
-            DaveUp will verify your organization before it appears in the organization directory. Members with your code can join in the meantime.
-          </p>
-        </Card>
-        <Button onClick={() => router.replace("/admin")}>Open the organization console</Button>
-      </AuthScreen>
-    );
-  }
+  const validEmail = /^\S+@\S+\.\S+$/.test(email.trim());
 
   return (
     <AuthScreen>
       <TopBar back="/start" title="Register your organization" />
       <form onSubmit={(e) => (e.preventDefault(), void submit())}>
-        <H1 sub="Start on the free Basic plan. Paid plans can be added later.">About your organization</H1>
+        <H1 sub="Next you choose a plan. Basic is free; paid plans can start any time.">About your organization</H1>
         <Field label="Organization name">
           <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </Field>
         <Field label="City">
           <input className={inputClass} value={city} onChange={(e) => setCity(e.target.value)} />
         </Field>
-        <ParticipationPicker value={participation} onChange={setParticipation} />
+        <Field label="Organization email" hint="For receipts and messages from DaveUp. You can change it later.">
+          <input className={inputClass} type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="office@yourorganization.org" />
+        </Field>
         <ErrorText>{error}</ErrorText>
-        <Button type="submit" disabled={busy || name.trim().length < 3 || city.trim().length < 2 || !participation}>
-          {busy ? "Registering…" : "Register organization"}
+        <Button type="submit" disabled={busy || name.trim().length < 3 || city.trim().length < 2 || !validEmail}>
+          {busy ? "Setting up…" : "Choose a plan"}
         </Button>
         <p className="mt-4 text-[13px] text-ink-muted">
-          By registering you agree to the{" "}
+          By continuing you agree to the{" "}
           <a href="/terms" className="font-semibold text-brand hover:underline">
             Terms
           </a>{" "}

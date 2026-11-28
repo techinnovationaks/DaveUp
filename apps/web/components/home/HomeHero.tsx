@@ -282,5 +282,5 @@ function HeroNext({ next, start }: { next: { at: string; place: string | null; r
         icon={CalIcon}
       />
     );
-  return <NextCard href="/journal/new" eyebrow="TODAY" title="Write in your journal" sub="What did God show you today?" cta="Write" icon={BookIcon} />;
+  return null;
 }
