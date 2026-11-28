@@ -85,7 +85,7 @@ export const RegisterChurchSchema = z.object({
 
 /** Join an organization found in the search (approval still needed). */
 export const JoinOrganizationSchema = z.object({
-  participation: z.enum(PARTICIPATION),
+  participation: z.enum(PARTICIPATION).default("both"),
   department: z.string().trim().max(80).optional(),
 });
 
@@ -95,7 +95,7 @@ export const OrganizationSearchSchema = z.object({ q: z.string().trim().min(2).m
 
 export const JoinChurchSchema = z.object({
   code: z.string().trim().toUpperCase().min(4).max(16),
-  participation: z.enum(PARTICIPATION),
+  participation: z.enum(PARTICIPATION).default("both"),
   department: z.string().trim().max(80).optional(),
 });
 

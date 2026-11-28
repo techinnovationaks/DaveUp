@@ -77,7 +77,6 @@ import { useGuard, useSession } from "@/lib/session";
 import { contactsOf } from "@/lib/labels";
 import { NotifyToggle } from "@/components/EmailSettings";
 
-const participationLabel = { grow: "I want to grow", disciple: "I disciple others", both: "Both" } as const;
 
 export default function Account() {
   const router = useRouter();
@@ -115,7 +114,6 @@ export default function Account() {
         <div className="divide-y divide-surface-line">
           <Row href="/profile" title={me.person.fullName} sub={contactsOf(me.person) || "Add an email in your profile"} />
           <Row title={m.churchName} sub={`${m.churchCity}${m.department ? ` · ${m.department}` : ""}${m.isAdmin ? " · Administrator" : ""}`} />
-          <Row title="How I use DaveUp" sub={participationLabel[m.participation]} />
           <Row
             href="/discipler-request"
             title="Discipler status"

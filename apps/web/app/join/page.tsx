@@ -4,9 +4,8 @@
 // who are not signed in yet are asked to sign in or create an account first.
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { ChurchLookupDto, MeDto, OrganizationSearchDto, Participation } from "@daveup/shared";
+import type { ChurchLookupDto, MeDto, OrganizationSearchDto } from "@daveup/shared";
 import { Button, Card, ErrorText, Field, H1, AuthScreen, Loading, Segmented, TopBar, inputClass } from "@/components/ui";
-import { ParticipationPicker } from "@/components/ParticipationPicker";
 import { rememberJoinCode } from "@/components/OrgSwitcher";
 import { api, useAction } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -22,7 +21,6 @@ export default function Join() {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<OrganizationSearchDto[] | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
-  const [participation, setParticipation] = useState<Participation | null>(null);
   const [department, setDepartment] = useState("");
   const [fromLink, setFromLink] = useState(false);
   const { busy, error, setError, run } = useAction();
@@ -71,7 +69,7 @@ export default function Join() {
   const join = () =>
     run(async () => {
       if (!chosen) return;
-      const body = { participation, department: department.trim() || undefined };
+      const body = { department: department.trim() || undefined };
       if (chosen.via === "code") await api<MeDto>("/churches/join", { method: "POST", body: { ...body, code: chosen.code } });
       else await api<MeDto>(`/organizations/${chosen.org.id}/join`, { method: "POST", body });
       // A full load, so everything starts fresh in the new organization.
@@ -91,13 +89,12 @@ export default function Join() {
           </button>
         </Card>
         <form onSubmit={(e) => (e.preventDefault(), void join())}>
-          <ParticipationPicker value={participation} onChange={setParticipation} />
           <Field label="Department (optional)" hint="For example Media, Ushering, Choir.">
             <input className={inputClass} value={department} onChange={(e) => setDepartment(e.target.value)} />
           </Field>
           <p className="mb-4 text-[14px] text-ink-muted">An administrator of {chosen.org.name} will approve your request. They will see your name, phone number and department.</p>
           <ErrorText>{error}</ErrorText>
-          <Button type="submit" disabled={busy || !participation}>
+          <Button type="submit" disabled={busy}>
             {busy ? "Sending…" : "Ask to join"}
           </Button>
         </form>

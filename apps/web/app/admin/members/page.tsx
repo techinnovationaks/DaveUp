@@ -20,7 +20,6 @@ const FILTERS: { key: Filter; label: string; test: (m: ChurchMemberDto) => boole
   { key: "admins", label: "Administrators", test: (m) => m.isAdmin },
 ];
 
-const participationLabel = { grow: "Wants to grow", disciple: "Disciples others", both: "Grows and disciples" } as const;
 const joined = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 export default function Members() {
@@ -175,7 +174,6 @@ export default function Members() {
                             {m.fullName ?? "No name yet"}
                             {m.personId === me!.person.id && <span className="ml-1.5 text-[13px] font-normal text-ink-muted">(you)</span>}
                           </span>
-                          <span className="block truncate text-[13px] text-ink-muted">{participationLabel[m.participation]}</span>
                         </span>
                       </span>
                     </td>

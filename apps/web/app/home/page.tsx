@@ -149,7 +149,6 @@ function UpNext({ rels, hub }: { rels: RelationshipDto[]; hub: AssessmentHubDto 
 function MeView({ me, rels, hub }: { me: MeDto; rels: RelationshipDto[]; hub: AssessmentHubDto | null }) {
   const current = rels.find((r) => r.status !== "requested") ?? rels[0];
   const testB = hub?.myTestB;
-  const wantsToDisciple = me.membership!.participation !== "grow";
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -202,7 +201,7 @@ function MeView({ me, rels, hub }: { me: MeDto; rels: RelationshipDto[]; hub: As
       {current?.status === "active" && <ThisWeek relId={current.id} />}
 
 
-      {wantsToDisciple && me.disciplerStatus !== "approved" && (
+      {me.disciplerStatus !== "approved" && (
         <Card tone="dashed" className="lg:col-span-2">
           <p className="text-[17px] font-bold text-ink">Disciple others</p>
           {me.disciplerStatus === "requested" ? (
