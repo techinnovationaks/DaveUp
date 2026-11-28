@@ -129,7 +129,7 @@ export default function ChangePlan() {
       if (needEmail) await api("/billing/contact", { method: "PUT", body: { email } });
       const r = await api<BillingCheckoutDto>("/billing/checkout", { method: "POST", body: { plan, interval, seats: plan === "basic" ? 1 : seats, memberPacks: 0, couponCode: applied || undefined } });
       if (r.mode === "pay" && r.authorizationUrl) window.location.assign(r.authorizationUrl);
-      else router.push("/admin/billing");
+      else router.push(new URLSearchParams(window.location.search).get("setup") ? "/admin/setup" : "/admin/billing");
     });
 
   const cta =

@@ -80,6 +80,8 @@ export interface ChurchLookupDto {
   id: string;
   name: string;
   city: string;
+  /** The organization's departments, offered when joining. */
+  departments?: string[];
 }
 
 export interface DisciplerCardDto {

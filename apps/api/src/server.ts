@@ -5,6 +5,7 @@ import { AppError } from "./lib/errors";
 import { resolveAuth } from "./lib/context";
 import { authRoutes } from "./modules/auth";
 import { churchRoutes } from "./modules/church";
+import { setupRoutes } from "./modules/setup";
 import { disciplerRoutes } from "./modules/disciplers";
 import { relationshipRoutes } from "./modules/relationships";
 import { assessmentRoutes } from "./modules/assessments";
@@ -74,6 +75,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   await app.register(realtimeRoutes);
   await app.register(chatRoutes);
   await app.register(cellRoutes);
+  await app.register(setupRoutes);
   await app.register(fileRoutes);
   await app.register(callRoutes);
   await app.register(staffRoutes);

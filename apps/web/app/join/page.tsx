@@ -22,6 +22,7 @@ export default function Join() {
   const [results, setResults] = useState<OrganizationSearchDto[] | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [department, setDepartment] = useState("");
+  const [departments, setDepartments] = useState<string[]>([]);
   const [fromLink, setFromLink] = useState(false);
   const { busy, error, setError, run } = useAction();
 
@@ -52,6 +53,17 @@ export default function Join() {
     void lookup(c);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, me]);
+
+  // The organization's departments, offered as choices.
+  useEffect(() => {
+    setDepartments([]);
+    if (!chosen) return;
+    if (chosen.via === "code") setDepartments(chosen.org.departments ?? []);
+    else
+      api<string[]>(`/organizations/${chosen.org.id}/departments`)
+        .then(setDepartments)
+        .catch(() => setDepartments([]));
+  }, [chosen]);
 
   useEffect(() => {
     if (!loading && !me && !new URLSearchParams(window.location.search).get("code")) router.replace("/signin");
@@ -89,7 +101,25 @@ export default function Join() {
           </button>
         </Card>
         <form onSubmit={(e) => (e.preventDefault(), void join())}>
-          <Field label="Department (optional)" hint="For example Media, Ushering, Choir.">
+          {departments.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="Departments">
+              {departments.map((d) => {
+                const on = department.trim().toLowerCase() === d.toLowerCase();
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setDepartment(on ? "" : d)}
+                    className={`rounded-xl px-3 py-1.5 text-[15px] font-bold transition-colors ${on ? "bg-brand text-on-brand" : "bg-brand-soft text-ink hover:bg-brand-soft/80"}`}
+                  >
+                    {d}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <Field label="Department (optional)" hint={departments.length ? "Tap one, or type another." : "For example Media, Ushering, Choir."}>
             <input className={inputClass} value={department} onChange={(e) => setDepartment(e.target.value)} />
           </Field>
           <p className="mb-4 text-[14px] text-ink-muted">An administrator of {chosen.org.name} will approve your request. They will see your name, phone number and department.</p>

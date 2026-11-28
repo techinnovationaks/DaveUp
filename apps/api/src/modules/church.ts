@@ -24,6 +24,7 @@ import { sql } from "kysely";
 import { consumeCode, issueCode } from "../lib/codes";
 import { churchAdminIds, notify } from "../lib/notify";
 import { sendEmailCode } from "./auth";
+import { departmentNames } from "./setup";
 
 async function loadMe(personId: string, activeChurchId: string | null): Promise<MeDto> {
   const person = await ownerDb.selectFrom("person").select(["id", "full_name", "phone", "email", "email_verified_at", "notify_email", "is_super_admin"]).where("id", "=", personId).executeTakeFirstOrThrow();
@@ -229,7 +230,7 @@ export async function churchRoutes(app: FastifyInstance) {
         try {
           church = await tx
             .insertInto("church")
-            .values({ name: body.name, city: body.city, contact_email: body.email, join_code: newJoinCode(), created_by: personId })
+            .values({ name: body.name, city: body.city, contact_email: body.email, org_type: body.orgType, listed: body.listed ?? body.orgType === "church", join_code: newJoinCode(), created_by: personId })
             .returning("id")
             .executeTakeFirstOrThrow();
         } catch (err) {
@@ -298,7 +299,7 @@ export async function churchRoutes(app: FastifyInstance) {
       .where("status", "!=", "suspended")
       .executeTakeFirst();
     if (!c) throw notFound("No organization found with that code. Check with your organization's office or administrator.");
-    return c;
+    return { ...c, departments: await departmentNames(c.id) };
   });
 
   /** Join with a church code. Membership starts pending until an admin approves (PRD 30.4). */

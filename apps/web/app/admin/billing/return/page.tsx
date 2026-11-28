@@ -55,6 +55,11 @@ export default function PaymentReturn() {
       </Card>
       <div className="flex flex-wrap gap-3">
         <LinkButton href="/admin/billing">Back to billing</LinkButton>
+        {ok && (
+          <LinkButton href="/admin/setup" variant="secondary">
+            Continue setting up
+          </LinkButton>
+        )}
         {!ok && !waiting && (
           <LinkButton href="/admin/billing/change" variant="secondary">
             Try again

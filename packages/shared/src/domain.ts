@@ -81,6 +81,10 @@ export const RegisterChurchSchema = z.object({
   /** The founder usually leads and grows; they can change it later. */
   participation: z.enum(PARTICIPATION).default("both"),
   department: z.string().trim().max(80).optional(),
+  /** Sets the default words in setup. */
+  orgType: z.enum(["church", "campus", "mentorship", "apprenticeship"]).default("church"),
+  /** Show in the public organization search. Churches are listed unless they turn it off. */
+  listed: z.boolean().optional(),
 });
 
 /** Join an organization found in the search (approval still needed). */

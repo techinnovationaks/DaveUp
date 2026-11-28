@@ -56,7 +56,16 @@ export interface ChurchTable {
   member_packs: Generated<number>;
   listed: Generated<boolean>;
   contact_email: string | null;
+  org_type: Generated<"church" | "campus" | "mentorship" | "apprenticeship">;
   created_at: Timestamp;
+}
+
+export interface DepartmentTable {
+  id: Generated<string>;
+  church_id: string;
+  name: string;
+  created_by: string;
+  created_at: Generated<Date>;
 }
 
 export interface MembershipTable {
@@ -494,6 +503,7 @@ export interface DB {
   notification: NotificationTable;
   conversation: ConversationTable;
   conversation_member: ConversationMemberTable;
+  department: DepartmentTable;
   shared_file: SharedFileTable;
   call_session: CallSessionTable;
   call_participant: CallParticipantTable;
