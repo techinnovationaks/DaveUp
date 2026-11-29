@@ -7,6 +7,7 @@ import { HOME_HTML } from "@/components/site/homeMarkup";
 import { HomeScripts } from "@/components/site/HomeScripts";
 import { HomeMenu } from "@/components/site/HomeMenu";
 import { BackToTop } from "@/components/site/BackToTop";
+import { HomeThemeToggle } from "@/components/site/HomeThemeToggle";
 
 export const metadata: Metadata = {
   title: "DaveUp: Growth you can see",
@@ -34,6 +35,7 @@ export default function HomePage() {
       <HomeMenu />
       <HomeScripts />
       <BackToTop />
+      <HomeThemeToggle />
     </div>
   );
 }

@@ -45,7 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var t=localStorage.getItem('daveup.theme')||'dark';var l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.classList.toggle('theme-light',l)}catch(e){}",
+              "try{var s=localStorage.getItem('daveup.theme');var t=s||'dark';var l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.classList.toggle('theme-light',l);if(s==='light'||s==='dark')document.documentElement.setAttribute('data-site-theme',s)}catch(e){}",
           }}
         />
       </head>

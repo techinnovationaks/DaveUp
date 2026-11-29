@@ -1,7 +1,8 @@
 "use client";
 // Light or dark mode for the app. The choice is kept on this device. "system"
 // follows the phone or computer setting. The public website always keeps its
-// own look. The same rule runs as an inline script in app/layout.tsx before
+// own look, except the homepage, which follows a chosen light or dark (and
+// otherwise the device). The same rule runs as an inline script in app/layout.tsx before
 // the first paint.
 import { useCallback, useEffect, useState } from "react";
 
@@ -15,6 +16,9 @@ function systemIsLight() {
 function apply(choice: ThemeChoice) {
   const light = choice === "light" || (choice === "system" && systemIsLight());
   document.documentElement.classList.toggle("theme-light", light);
+  // The homepage follows a chosen light or dark too; with "system" it follows the device.
+  if (choice === "system") document.documentElement.removeAttribute("data-site-theme");
+  else document.documentElement.setAttribute("data-site-theme", choice);
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", light ? "#F7F8FA" : "#051641");
 }
 

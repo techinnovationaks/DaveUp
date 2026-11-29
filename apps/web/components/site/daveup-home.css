@@ -373,3 +373,16 @@
 .dvh .dvh-top:hover{transform:translateY(-2px)}
 .dvh .dvh-top:focus-visible{outline:3px solid var(--accent2);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.dvh .dvh-top{transition:none}}
+/* Light or dark chosen with the header's sun/moon button (or in the app); otherwise the device decides. */
+html[data-site-theme="light"] .dvh{--bg:#F6F8FD;--bg2:#FFFFFF;--surface:#FFFFFF;--surface2:#EEF2FB;--line:#D9E1F2;--fg:#06236B;--muted:#4A5C8C;--accent:#0891B2;--accent2:#0891B2;--violet:#7C3AED;--amber:#B45309;--btn-bg:#082F87;--btn-fg:#FFFFFF;--nav-bg:rgba(246,248,253,.86);color-scheme:light}
+html[data-site-theme="dark"] .dvh{--bg:#041A4D;--bg2:#06236B;--surface:rgba(255,255,255,.06);--surface2:rgba(255,255,255,.1);--line:rgba(255,255,255,.14);--fg:#F4F7FF;--muted:#B4C2E8;--accent:#01FDFF;--accent2:#01FDFF;--violet:#C084FC;--amber:#FBBF24;--btn-bg:#FFFFFF;--btn-fg:#082F87;--nav-bg:rgba(4,26,77,.82);color-scheme:dark}
+html[data-site-theme="light"] .dvh .wm-dark{display:none}
+html[data-site-theme="light"] .dvh .wm-light{display:inline}
+html[data-site-theme="dark"] .dvh .wm-light{display:none}
+html[data-site-theme="dark"] .dvh .wm-dark{display:inline}
+.dvh .theme-slot{display:flex;flex:none}
+.dvh .theme-tg{width:42px;height:42px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:border-color .2s,background .2s}
+.dvh .theme-tg:hover{border-color:var(--accent);background:var(--surface2)}
+.dvh .theme-tg:focus-visible{outline:3px solid var(--accent2);outline-offset:3px}
+.dvh .nav .theme-slot{margin-left:auto}
+.dvh .nav .theme-slot~.signin{margin-left:0}
