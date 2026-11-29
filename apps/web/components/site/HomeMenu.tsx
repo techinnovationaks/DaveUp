@@ -28,7 +28,7 @@ export function HomeMenu() {
         position="right"
         items={[...SECTIONS, ...account]}
         displaySocials={false}
-        displayItemNumbering
+        displayItemNumbering={false}
         logoUrl="/brand/daveup-logo.png"
         menuButtonColor="var(--fg)"
         changeMenuColorOnOpen={false}
