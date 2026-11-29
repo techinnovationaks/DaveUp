@@ -66,7 +66,7 @@ export const StaggeredMenu = ({
 
   const openTlRef = useRef<gsap.core.Timeline | null>(null);
   const closeTweenRef = useRef<gsap.core.Tween | null>(null);
-  const spinTweenRef = useRef<gsap.core.Tween | null>(null);
+  const spinTweenRef = useRef<gsap.core.Tween | gsap.core.Timeline | null>(null);
   const textCycleAnimRef = useRef<gsap.core.Tween | null>(null);
   const colorTweenRef = useRef<gsap.core.Tween | null>(null);
   const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -90,9 +90,9 @@ export const StaggeredMenu = ({
       const offscreen = position === "left" ? -100 : 100;
       gsap.set([panel, ...preLayers], { xPercent: offscreen, opacity: 1 });
       if (preContainer) gsap.set(preContainer, { xPercent: 0, opacity: 1 });
-      gsap.set(plusH, { transformOrigin: "50% 50%", rotate: 0 });
-      gsap.set(plusV, { transformOrigin: "50% 50%", rotate: 90 });
-      gsap.set(icon, { rotate: 0, transformOrigin: "50% 50%" });
+      // Hamburger: three bars (top and bottom are plusH and plusV here).
+      gsap.set([plusH, plusV], { transformOrigin: "50% 50%", rotate: 0, y: 0 });
+      gsap.set(icon, { rotate: 0 });
       gsap.set(textInner, { yPercent: 0 });
       if (toggleBtnRef.current) gsap.set(toggleBtnRef.current, { color: menuButtonColor });
     });
@@ -213,12 +213,18 @@ export const StaggeredMenu = ({
   }, [position]);
 
   const animateIcon = useCallback((opening: boolean) => {
+    // The hamburger's top and bottom bars meet in the middle as an X; the middle bar fades.
     const icon = iconRef.current;
-    if (!icon) return;
+    const top = plusHRef.current;
+    const bottom = plusVRef.current;
+    const middle = icon?.querySelector<HTMLElement>(".sm-icon-line-m");
+    if (!icon || !top || !bottom) return;
     spinTweenRef.current?.kill();
-    spinTweenRef.current = opening
-      ? gsap.to(icon, { rotate: 225, duration: 0.8, ease: "power4.out", overwrite: "auto" })
-      : gsap.to(icon, { rotate: 0, duration: 0.35, ease: "power3.inOut", overwrite: "auto" });
+    const tl = gsap.timeline({ defaults: { duration: opening ? 0.45 : 0.3, ease: opening ? "power4.out" : "power3.inOut", overwrite: "auto" } });
+    tl.to(top, { y: opening ? 6 : 0, rotate: opening ? 45 : 0 }, 0);
+    tl.to(bottom, { y: opening ? -6 : 0, rotate: opening ? -45 : 0 }, 0);
+    if (middle) tl.to(middle, { opacity: opening ? 0 : 1, scaleX: opening ? 0.2 : 1 }, 0);
+    spinTweenRef.current = tl;
   }, []);
 
   const animateColor = useCallback(
@@ -353,8 +359,9 @@ export const StaggeredMenu = ({
             </span>
           </span>
           <span ref={iconRef} className="sm-icon" aria-hidden="true">
-            <span ref={plusHRef} className="sm-icon-line" />
-            <span ref={plusVRef} className="sm-icon-line sm-icon-line-v" />
+            <span ref={plusHRef} className="sm-icon-line sm-icon-line-t" />
+            <span className="sm-icon-line sm-icon-line-m" />
+            <span ref={plusVRef} className="sm-icon-line sm-icon-line-b" />
           </span>
         </button>
       </header>
