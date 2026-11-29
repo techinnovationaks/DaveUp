@@ -8,6 +8,7 @@ import { HomeScripts } from "@/components/site/HomeScripts";
 import { HomeMenu } from "@/components/site/HomeMenu";
 import { BackToTop } from "@/components/site/BackToTop";
 import { HomeThemeToggle } from "@/components/site/HomeThemeToggle";
+import { HomeNavScroll } from "@/components/site/HomeNavScroll";
 
 export const metadata: Metadata = {
   title: "DaveUp: Growth you can see",
@@ -36,6 +37,7 @@ export default function HomePage() {
       <HomeScripts />
       <BackToTop />
       <HomeThemeToggle />
+      <HomeNavScroll />
     </div>
   );
 }
