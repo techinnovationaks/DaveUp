@@ -37,8 +37,8 @@ function GoogleMark() {
 }
 
 /**
- * "Sign in with Google": Google's light button (white, grey outline, dark
- * text, the G at the left), shaped like DaveUp's own buttons. After a tap it
+ * "Sign in with Google": the G at the left, in DaveUp's card colours (white
+ * text in dark mode, dark text in light mode), shaped like DaveUp's own buttons. After a tap it
  * shows that Google is opening, since leaving the page can take a moment.
  */
 function GoogleButton({ label, href, blocked }: { label: string; href: string; blocked?: () => void }) {
@@ -60,10 +60,10 @@ function GoogleButton({ label, href, blocked }: { label: string; href: string; b
         else setLeaving(true);
       }}
       aria-busy={leaving}
-      className={`group relative flex min-h-[52px] w-full items-center justify-center rounded-2xl border border-[#DADCE0] bg-card px-14 text-[16px] font-semibold text-[#1F1F1F] shadow-[0_1px_2px_rgba(15,31,77,0.06)] transition-all duration-150 hover:border-[#C6D2EE] hover:bg-[#F8FAFF] hover:shadow-[0_2px_8px_rgba(15,31,77,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 active:scale-[0.99] active:shadow-none md:min-h-[48px] ${leaving ? "pointer-events-none opacity-80" : ""}`}
+      className={`group relative flex min-h-[52px] w-full items-center justify-center rounded-2xl border border-surface-line bg-card px-14 text-[16px] font-semibold text-ink shadow-[0_1px_2px_rgba(15,31,77,0.06)] transition-all duration-150 hover:border-ink-faint hover:bg-surface hover:shadow-[0_2px_8px_rgba(15,31,77,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 active:scale-[0.99] active:shadow-none md:min-h-[48px] ${leaving ? "pointer-events-none opacity-80" : ""}`}
     >
       <span className="absolute left-4 flex h-8 w-8 items-center justify-center md:left-5">
-        {leaving ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#DADCE0] border-t-[#4285F4]" aria-hidden="true" /> : <GoogleMark />}
+        {leaving ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-surface-line border-t-[#4285F4]" aria-hidden="true" /> : <GoogleMark />}
       </span>
       {leaving ? "Opening Google…" : label}
     </a>
