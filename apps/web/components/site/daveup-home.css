@@ -368,3 +368,8 @@
   /* Room for the toggle: the site header's own button is hidden on phones. */
   .dvh .nav .wrap{padding-right:120px}
 }
+.dvh .dvh-top{position:fixed;right:max(20px,env(safe-area-inset-right,0px) + 16px);bottom:max(20px,env(safe-area-inset-bottom,0px) + 16px);z-index:55;width:48px;height:48px;border-radius:8px;border:1px solid var(--line);background:var(--btn-bg);color:var(--btn-fg);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 24px rgba(4,26,77,.28);opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .25s ease,transform .25s ease}
+.dvh .dvh-top.is-shown{opacity:1;transform:none;pointer-events:auto}
+.dvh .dvh-top:hover{transform:translateY(-2px)}
+.dvh .dvh-top:focus-visible{outline:3px solid var(--accent2);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.dvh .dvh-top{transition:none}}

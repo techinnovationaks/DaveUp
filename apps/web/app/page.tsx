@@ -6,6 +6,7 @@ import "@/components/site/daveup-home.css";
 import { HOME_HTML } from "@/components/site/homeMarkup";
 import { HomeScripts } from "@/components/site/HomeScripts";
 import { HomeMenu } from "@/components/site/HomeMenu";
+import { BackToTop } from "@/components/site/BackToTop";
 
 export const metadata: Metadata = {
   title: "DaveUp: Growth you can see",
@@ -32,6 +33,7 @@ export default function HomePage() {
       <div dangerouslySetInnerHTML={{ __html: HOME_HTML }} />
       <HomeMenu />
       <HomeScripts />
+      <BackToTop />
     </div>
   );
 }
