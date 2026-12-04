@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { normalisePhone, type AuthMethodsDto, type MeDto } from "@daveup/shared";
 import { AuthScreen, Button, ErrorText, Field, H1, LinkButton, Loading, TopBar, inputClass } from "@/components/ui";
 import { api, useAction, useApi } from "@/lib/api";
-import { nextStep, useSession } from "@/lib/session";
+import { afterSignIn, useSession } from "@/lib/session";
 import { takeJoinRedirect } from "./OrgSwitcher";
 import { TermsCheckbox } from "./TermsCheckbox";
 
@@ -108,7 +108,7 @@ export function AuthFlow({ mode }: { mode: Mode }) {
     }
     await reload();
     const me = await api<MeDto>("/me");
-    router.replace(takeJoinRedirect(me) ?? nextStep(me));
+    router.replace(takeJoinRedirect(me) ?? afterSignIn(me));
   };
 
   const switchTo = (m: Method) => {
@@ -188,10 +188,10 @@ export function AuthFlow({ mode }: { mode: Mode }) {
           sub={
             signup
               ? method === "email"
-                ? "Join your church on DaveUp. We will email you a 6-digit code to confirm it is you."
+                ? "Join your organization on DaveUp. We will email you a 6-digit code to confirm it is you."
                 : phoneOtp
-                  ? "Join your church on DaveUp. We will text you a 6-digit code to confirm it is you."
-                  : "Join your church on DaveUp with your phone number."
+                  ? "Join your organization on DaveUp. We will text you a 6-digit code to confirm it is you."
+                  : "Join your organization on DaveUp with your phone number."
               : method === "email"
                 ? "Enter your email and we will send you a 6-digit code."
                 : phoneOtp

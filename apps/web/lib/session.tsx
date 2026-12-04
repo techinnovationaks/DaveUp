@@ -32,6 +32,15 @@ export function nextStep(me: MeDto | null): string {
   return me.membership.isAdmin ? "/admin" : "/home";
 }
 
+/**
+ * Where to go right after signing in. DaveUp staff open the staff console, even
+ * when they also belong to an organization ("Back to my organization" is there).
+ */
+export function afterSignIn(me: MeDto | null): string {
+  if (me?.person.isSuperAdmin && me.person.fullName) return "/staff";
+  return nextStep(me);
+}
+
 function isApprovedMember(me: MeDto | null): boolean {
   return !!me?.person.fullName && me.membership?.status === "approved" && me.membership.churchStatus !== "suspended";
 }

@@ -21,6 +21,7 @@ export default function StaffChurch({ params }: { params: Promise<{ id: string }
   const { busy, error, run } = useAction();
   const [suspending, setSuspending] = useState(false);
   const [reason, setReason] = useState("");
+  const [renaming, setRenaming] = useState<string | null>(null);
 
   if (!ready || church.loading) return <Loading />;
   const c = church.data;
@@ -46,6 +47,12 @@ export default function StaffChurch({ params }: { params: Promise<{ id: string }
       setPlanChoice(null);
       await church.reload();
     });
+  const rename = () =>
+    run(async () => {
+      await api(`/staff/churches/${id}/name`, { method: "PUT", body: { name: (renaming ?? "").trim() } });
+      setRenaming(null);
+      await church.reload();
+    });
   const b = billing.data;
   const paidOnline = b && (b.status === "active" || b.status === "canceling" || b.status === "grace");
 
@@ -53,8 +60,25 @@ export default function StaffChurch({ params }: { params: Promise<{ id: string }
     <StaffScreen title="Organization">
       <TopBar back="/staff/churches" title="Organization" />
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-extrabold leading-tight text-ink">{c.name}</h1>
+        <div className="min-w-0 flex-1">
+          {renaming === null ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-[28px] font-extrabold leading-tight text-ink">{c.name}</h1>
+              <button onClick={() => setRenaming(c.name)} className="rounded-full border border-surface-line px-3 py-1 text-[13px] font-semibold text-brand hover:border-brand">
+                Rename
+              </button>
+            </div>
+          ) : (
+            <form className="mb-2 flex max-w-xl flex-wrap items-center gap-2" onSubmit={(e) => (e.preventDefault(), void rename())}>
+              <input className={`${inputClass} min-w-[240px] flex-1`} value={renaming} onChange={(e) => setRenaming(e.target.value)} maxLength={120} autoFocus aria-label="Organization name" />
+              <Button type="submit" disabled={busy || renaming.trim().length < 3 || renaming.trim() === c.name} className="!w-auto !min-w-0">
+                Save
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => setRenaming(null)} className="!w-auto !min-w-0">
+                Cancel
+              </Button>
+            </form>
+          )}
           <p className="text-[15px] text-ink-muted">
             {c.city} · registered {fmtDate(c.createdAt)} · join code <span className="font-mono font-semibold text-ink">{c.joinCode}</span>
           </p>

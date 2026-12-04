@@ -159,7 +159,7 @@ export default function Tools() {
             </>
           )}
           <Item icon={P.tree} title="Multiplication" sub="Generations and reproducing disciples" soon />
-          <Item icon={P.heart} title="Church health" sub="Five questions, one page" soon />
+          <Item icon={P.heart} title="Organization health" sub="Five questions, one page" soon />
           {me.person.isSuperAdmin && <Item href="/staff" icon={P.shield} title="DaveUp staff" sub="Organizations, verification and staff access" />}
         </Group>
       )}

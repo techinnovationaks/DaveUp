@@ -122,7 +122,7 @@ export default function Members() {
             );
           })}
         </div>
-        <input className={`${inputClass} lg:max-w-xs`} placeholder="Search by name, email, phone or department" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className={`${inputClass} w-full lg:min-w-[360px] lg:max-w-xl lg:flex-1`} placeholder="Search by name, email, phone or department" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
       {shown.length === 0 ? (

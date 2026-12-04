@@ -1,14 +1,16 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, H1, LinkButton, Loading, AuthScreen } from "@/components/ui";
-import { nextStep, useSession } from "@/lib/session";
+import { afterSignIn, nextStep, useSession } from "@/lib/session";
 import { takeJoinRedirect } from "@/components/OrgSwitcher";
 
 export default function Start() {
   const { me, loading } = useSession();
   const router = useRouter();
-  const step = nextStep(me);
+  // Google sign-in comes back here with ?signedin=1: staff go to the staff console.
+  const [justSignedIn] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("signedin"));
+  const step = justSignedIn ? afterSignIn(me) : nextStep(me);
 
   useEffect(() => {
     if (loading) return;

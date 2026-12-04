@@ -21,8 +21,6 @@ export default function Join() {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<OrganizationSearchDto[] | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
-  const [department, setDepartment] = useState("");
-  const [departments, setDepartments] = useState<string[]>([]);
   const [fromLink, setFromLink] = useState(false);
   const { busy, error, setError, run } = useAction();
 
@@ -54,17 +52,6 @@ export default function Join() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, me]);
 
-  // The organization's departments, offered as choices.
-  useEffect(() => {
-    setDepartments([]);
-    if (!chosen) return;
-    if (chosen.via === "code") setDepartments(chosen.org.departments ?? []);
-    else
-      api<string[]>(`/organizations/${chosen.org.id}/departments`)
-        .then(setDepartments)
-        .catch(() => setDepartments([]));
-  }, [chosen]);
-
   useEffect(() => {
     if (!loading && !me && !new URLSearchParams(window.location.search).get("code")) router.replace("/signin");
   }, [loading, me, router]);
@@ -81,9 +68,8 @@ export default function Join() {
   const join = () =>
     run(async () => {
       if (!chosen) return;
-      const body = { department: department.trim() || undefined };
-      if (chosen.via === "code") await api<MeDto>("/churches/join", { method: "POST", body: { ...body, code: chosen.code } });
-      else await api<MeDto>(`/organizations/${chosen.org.id}/join`, { method: "POST", body });
+      if (chosen.via === "code") await api<MeDto>("/churches/join", { method: "POST", body: { code: chosen.code } });
+      else await api<MeDto>(`/organizations/${chosen.org.id}/join`, { method: "POST", body: {} });
       // A full load, so everything starts fresh in the new organization.
       window.location.assign("/pending");
     });
@@ -101,28 +87,7 @@ export default function Join() {
           </button>
         </Card>
         <form onSubmit={(e) => (e.preventDefault(), void join())}>
-          {departments.length > 0 && (
-            <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="Departments">
-              {departments.map((d) => {
-                const on = department.trim().toLowerCase() === d.toLowerCase();
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setDepartment(on ? "" : d)}
-                    className={`rounded-xl px-3 py-1.5 text-[15px] font-bold transition-colors ${on ? "bg-brand text-on-brand" : "bg-brand-soft text-ink hover:bg-brand-soft/80"}`}
-                  >
-                    {d}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          <Field label="Department (optional)" hint={departments.length ? "Tap one, or type another." : "For example Media, Ushering, Choir."}>
-            <input className={inputClass} value={department} onChange={(e) => setDepartment(e.target.value)} />
-          </Field>
-          <p className="mb-4 text-[14px] text-ink-muted">An administrator of {chosen.org.name} will approve your request. They will see your name, phone number and department.</p>
+          <p className="mb-4 text-[14px] text-ink-muted">An administrator of {chosen.org.name} will approve your request. They will see your name and contact details.</p>
           <ErrorText>{error}</ErrorText>
           <Button type="submit" disabled={busy}>
             {busy ? "Sending…" : "Ask to join"}
@@ -135,7 +100,7 @@ export default function Join() {
   return (
     <AuthScreen>
       <TopBar back={back} title="Join an organization" />
-      <H1 sub={me.memberships.length ? "You can belong to more than one organization and switch between them." : "Find your church, fellowship or group on DaveUp."}>Join an organization</H1>
+      <H1 sub={me.memberships.length ? "You can belong to more than one organization and switch between them." : "Find your organization, fellowship or group on DaveUp."}>Join an organization</H1>
       <Segmented<Mode>
         value={mode}
         onChange={(m) => (setMode(m), setError(null))}

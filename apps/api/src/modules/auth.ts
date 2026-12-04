@@ -175,7 +175,7 @@ export async function authRoutes(app: FastifyInstance) {
       return openSession(tx, person, isNew, token);
     });
     setSessionCookie(reply, token);
-    return reply.redirect(`${config.appUrl}/start`, 303);
+    return reply.redirect(`${config.appUrl}/start?signedin=1`, 303);
   });
 
   // ---- Email (primary) ----

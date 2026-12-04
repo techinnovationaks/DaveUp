@@ -57,7 +57,7 @@ const SECTIONS: LegalSection[] = [
           <b>When you pay (administrators):</b> a billing email address, what was bought, amounts and dates. Card details are entered on Paystack&apos;s own page. We never see or store your card number; we keep only a reference Paystack gives us for renewals and a label such as &quot;Visa ending 4081&quot;.
         </p>
         <p>
-          <b>Automatically:</b> a sign-in cookie that keeps you signed in for up to 30 days, a record of important actions (such as approvals and plan changes) for security, and basic server logs. On your device we keep three small preferences: light or dark mode, your Home view, and an invite code while you sign up. We use no advertising or tracking cookies.
+          <b>Automatically:</b> a sign-in cookie that keeps you signed in for up to 30 days, a record of important actions (such as approvals and plan changes) for security, and basic server logs. On your device we keep four small items: light or dark mode, your Home view, an invite code while you sign up, and a random visit id. The visit id is not linked to your account or name; we use it only to count visits to DaveUp (which pages are opened, and which site or campaign led there). We use no advertising or tracking cookies.
         </p>
         <p>
           <b>Calls:</b> audio and video pass through our call provider to reach the other people in the call. Calls are not recorded.

@@ -5,7 +5,7 @@
 import type { FastifyInstance } from "fastify";
 import { sql } from "kysely";
 import { z } from "zod";
-import { DepartmentSchema, OrgProfileSchema, PLAN_NAME, SetupStructureSchema, type DepartmentDto, type OrgSetupDto, type SetupStepDto } from "@daveup/shared";
+import { DepartmentSchema, OrgProfileSchema, OrgRenameSchema, PLAN_NAME, SetupStructureSchema, type DepartmentDto, type OrgSetupDto, type SetupStepDto } from "@daveup/shared";
 import { ownerDb, withTenant, type Tx } from "../db/pool";
 import { audit } from "../lib/audit";
 import { requireAdmin, requireAuth } from "../lib/context";
@@ -113,6 +113,20 @@ export async function setupRoutes(app: FastifyInstance) {
       await audit(tx, { churchId, actorId: ctx.personId, action: "church.profile_updated", targetType: "church", targetId: churchId, data: { orgType: body.orgType } });
     });
     return { ok: true };
+  });
+
+  /** Rename the organization. */
+  app.put("/admin/organization/name", async (req) => {
+    const ctx = await requireAdmin(req);
+    const { name } = parse(OrgRenameSchema, req.body);
+    const churchId = ctx.membership.churchId;
+    await ownerDb.transaction().execute(async (tx) => {
+      const before = await tx.selectFrom("church").select("name").where("id", "=", churchId).forUpdate().executeTakeFirstOrThrow();
+      if (before.name === name) return;
+      await tx.updateTable("church").set({ name }).where("id", "=", churchId).execute();
+      await audit(tx, { churchId, actorId: ctx.personId, action: "church.renamed", targetType: "church", targetId: churchId, data: { from: before.name, to: name } });
+    });
+    return { name };
   });
 
   app.post("/admin/departments", async (req, reply): Promise<DepartmentDto> => {

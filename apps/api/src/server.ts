@@ -18,6 +18,7 @@ import { cellRoutes } from "./modules/cells";
 import { fileRoutes } from "./modules/files";
 import { callRoutes } from "./modules/calls";
 import { staffRoutes } from "./modules/staff";
+import { analyticsRoutes } from "./modules/analytics";
 import { billingRoutes } from "./modules/billing";
 import { journalRoutes } from "./modules/journal";
 import { learningRoutes } from "./modules/learning";
@@ -79,6 +80,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   await app.register(fileRoutes);
   await app.register(callRoutes);
   await app.register(staffRoutes);
+  await app.register(analyticsRoutes);
   await app.register(billingRoutes);
   await app.register(journalRoutes);
   await app.register(learningRoutes);

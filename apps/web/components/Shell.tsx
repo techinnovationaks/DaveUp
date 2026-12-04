@@ -14,7 +14,7 @@ import { OrgSwitcher } from "./OrgSwitcher";
 /** Unread count on the Messages item. */
 export function NavBadge({ count, dot = false }: { count: number; dot?: boolean }) {
   if (count <= 0) return null;
-  if (dot) return <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-danger ring-2 ring-white lg:hidden" aria-hidden />;
+  if (dot) return <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-danger ring-2 ring-white" aria-hidden />;
   return (
     <span className="ml-auto min-w-[24px] rounded-full bg-danger px-1.5 py-0.5 text-center text-[12px] font-bold text-on-brand" aria-label={`${count} unread`}>
       {count > 99 ? "99+" : count}
@@ -45,10 +45,7 @@ function initialsOf(name: string | null | undefined) {
     .join("") || "?";
 }
 
-/**
- * Left rail. Hidden on mobile, icons only on tablet (768 to 1023),
- * icons with labels on desktop (1024 and up).
- */
+/** Left rail: icons only (the name shows on hover). Hidden on mobile. */
 function SideRail() {
   const path = usePathname();
   const { me } = useSession();
@@ -64,56 +61,49 @@ function SideRail() {
         href={it.href}
         title={it.label}
         aria-current={active ? "page" : undefined}
-        className={`relative flex h-[52px] items-center justify-center gap-4 rounded-xl text-[16px] font-semibold transition-colors lg:justify-start lg:px-4 ${
-          active ? "bg-brand-soft text-brand" : "text-ink-muted hover:bg-surface hover:text-ink"
-        }`}
+        aria-label={it.label}
+        className={`relative flex h-[52px] items-center justify-center rounded-xl transition-colors ${active ? "bg-brand-soft text-brand" : "text-ink-muted hover:bg-surface hover:text-ink"}`}
       >
-        <Icon size={22}>{it.icon}</Icon>
-        <span className="hidden lg:inline">{it.label}</span>
+        <Icon size={24}>{it.icon}</Icon>
         <NavBadge count={badge} dot />
-        <span className="hidden lg:contents">
-          <NavBadge count={badge} />
-        </span>
       </Link>
     );
   };
   const accountActive = isActive(path, accountItem);
 
   return (
-    <aside className="sticky top-0 hidden h-dvh w-[80px] shrink-0 flex-col border-r border-surface-line bg-card px-3 py-6 md:flex lg:w-[272px] lg:px-5">
-      <Link href="/home" className="mb-1 flex justify-center lg:justify-start lg:px-2" aria-label="DaveUp home">
-        <span className="lg:hidden">
-          <Logo size={40} markOnly />
-        </span>
-        <span className="hidden lg:block">
-          <Logo />
-        </span>
+    <aside className="sticky top-0 hidden h-dvh w-[80px] shrink-0 flex-col border-r border-surface-line bg-card px-3 py-6 md:flex">
+      <Link href="/home" className="mb-1 flex justify-center" aria-label="DaveUp home" title="Home">
+        <Logo size={40} markOnly />
       </Link>
-      {me?.membership && (
-        <div className="mt-3 hidden lg:block">
-          <OrgSwitcher me={me} />
-        </div>
-      )}
       <nav className="mt-10 flex flex-col gap-3" aria-label="Main">
         {items.map(link)}
       </nav>
       {admin.length > 0 && (
-        <nav className="mt-8 flex flex-col gap-3 border-t border-surface-line pt-6 lg:border-0 lg:pt-0" aria-label="Organization admin">
+        <nav className="mt-8 flex flex-col gap-3 border-t border-surface-line pt-6" aria-label="Organization admin">
           {admin.map(link)}
         </nav>
       )}
       <Link
         href="/account"
-        title="Account settings"
-        className={`mt-auto flex items-center justify-center gap-3 rounded-xl p-3 transition-colors lg:justify-start ${accountActive ? "bg-brand-soft" : "hover:bg-surface"}`}
+        title={`${me?.person.fullName ?? ""} · Account settings`}
+        aria-label="Account settings"
+        className={`mt-auto flex items-center justify-center rounded-xl p-3 transition-colors ${accountActive ? "bg-brand-soft" : "hover:bg-surface"}`}
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[14px] font-bold text-brand">{initialsOf(me?.person.fullName)}</span>
-        <span className="hidden min-w-0 lg:block">
-          <span className="block truncate text-[15px] font-semibold text-ink">{me?.person.fullName}</span>
-          <span className="block text-[13px] text-ink-muted">Account settings</span>
-        </span>
       </Link>
     </aside>
+  );
+}
+
+/** The organization switcher, at the right of the desktop header (the rail is icons only). */
+function HeaderOrg() {
+  const { me } = useSession();
+  if (!me?.membership) return null;
+  return (
+    <div className="max-w-[320px]">
+      <OrgSwitcher me={me} alignRight />
+    </div>
   );
 }
 
@@ -131,8 +121,9 @@ export function AppShell({ children, nav = false, aside, narrow = false, fill = 
       <div className="flex h-dvh md:flex">
         <SideRail />
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="hidden h-16 shrink-0 items-center border-b border-surface-line bg-card px-8 md:flex">
+          <header className="hidden h-16 shrink-0 items-center justify-between gap-4 border-b border-surface-line bg-card px-8 md:flex">
             <p className="text-[17px] font-bold text-ink">{titleFor(path)}</p>
+            <HeaderOrg />
           </header>
           <main className={`min-h-0 flex-1 ${nav ? "pb-[76px] md:pb-0" : ""}`}>{children}</main>
         </div>
@@ -144,8 +135,9 @@ export function AppShell({ children, nav = false, aside, narrow = false, fill = 
     <div className="min-h-dvh md:flex">
       <SideRail />
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-10 hidden h-16 items-center border-b border-surface-line bg-page/90 px-8 backdrop-blur md:flex">
+        <header className="sticky top-0 z-10 hidden h-16 items-center justify-between gap-4 border-b border-surface-line bg-page/90 px-8 backdrop-blur md:flex">
           <p className="text-[17px] font-bold text-ink">{titleFor(path)}</p>
+          <HeaderOrg />
         </header>
         <div className={`mx-auto w-full px-4 pt-6 md:px-8 md:pb-12 md:pt-8 ${nav ? "pb-28" : "pb-10"} ${narrow ? "max-w-md md:max-w-2xl" : "max-w-md md:max-w-none lg:max-w-[80vw]"}`}>
           {aside ? (

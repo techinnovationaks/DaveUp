@@ -45,7 +45,7 @@ const statusNote = (m: OrganizationChoiceDto) => (m.suspended ? "Paused" : m.sta
  * The current organization's name; tapping it lists the others to switch to,
  * and a way to join another.
  */
-export function OrgSwitcher({ me, compact = false, dark = false }: { me: MeDto; compact?: boolean; dark?: boolean }) {
+export function OrgSwitcher({ me, compact = false, dark = false, alignRight = false }: { me: MeDto; compact?: boolean; dark?: boolean; alignRight?: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -80,7 +80,7 @@ export function OrgSwitcher({ me, compact = false, dark = false }: { me: MeDto; 
         </svg>
       </button>
       {open && (
-        <div role="menu" className="absolute left-0 top-full z-40 mt-1 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-surface-line bg-card py-1.5 text-ink shadow-xl">
+        <div role="menu" className={`absolute ${alignRight ? "right-0" : "left-0"} top-full z-40 mt-1 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-surface-line bg-card py-1.5 text-ink shadow-xl`}>
           <p className="px-4 pb-1 pt-2 text-[12px] font-bold uppercase tracking-wider text-ink-faint">Your organizations</p>
           {me.memberships.map((m) => {
             const active = m.churchId === current?.churchId;
@@ -114,6 +114,10 @@ export function OrgSwitcher({ me, compact = false, dark = false }: { me: MeDto; 
           <Link href="/join" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[15px] font-semibold text-brand hover:bg-surface">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-dashed border-brand-line text-[18px]">+</span>
             Join another organization
+          </Link>
+          <Link href="/register-church" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-[15px] font-semibold text-brand hover:bg-surface">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-dashed border-brand-line text-[18px]">+</span>
+            Create an organization
           </Link>
         </div>
       )}
@@ -195,7 +199,7 @@ export function OrgSheetButton({ me }: { me: MeDto }) {
                 </svg>
               }
               title="Create an organization"
-              sub="For a church, campus or network"
+              sub="For any organization, campus or network"
             />
           </div>
           <p className="mt-5 text-[14px] text-ink-muted">One account, every organization. Your journal stays with you. Each organization sees only what you share with it.</p>

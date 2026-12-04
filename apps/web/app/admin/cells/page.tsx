@@ -48,7 +48,7 @@ export default function AdminCells() {
         )
       ) : (
         <>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search cells" className={`${inputClass} mb-4 md:max-w-sm`} aria-label="Search cells" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search cells" className={`${inputClass} mb-4 w-full md:max-w-xl`} aria-label="Search cells" />
           <Card className="!p-0">
             <ul className="divide-y divide-surface-line">
               {shown.map((c) => (

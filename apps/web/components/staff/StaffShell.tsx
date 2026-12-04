@@ -22,6 +22,8 @@ const NAV = [
   { href: "/staff/churches", label: "Organizations", icon: icons.churches },
   { href: "/staff/people", label: "People & staff", icon: icons.people },
   { href: "/staff/activity", label: "Activity", icon: icons.activity },
+  { href: "/staff/visits", label: "Site visits", icon: <path d="M3 3v18h18M7 15l4-4 3 3 6-6" /> },
+  { href: "/staff/marketing", label: "Marketing channels", icon: <path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 8a5 5 0 0 1 0 8M18 5a9 9 0 0 1 0 14" /> },
   { href: "/staff/coupons", label: "Coupons", icon: <path d="M20 12V8a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v4a2 2 0 0 1 0 4v4h20v-4a2 2 0 0 1 0-4zM13 6v12" /> },
   { href: "/training", label: "Training", icon: <path d="M22 9 12 4 2 9l10 5 10-5zM6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5" /> },
   { href: "/library", label: "Library", icon: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" /> },
@@ -33,40 +35,30 @@ export function StaffScreen({ children, title }: { children: ReactNode; title?: 
   const path = usePathname();
   const { me } = useSession();
   const signOut = useSignOut();
-  const item = "flex h-[52px] items-center justify-center gap-4 rounded-xl text-[16px] font-semibold transition-colors lg:justify-start lg:px-4";
+  const item = "flex h-[52px] items-center justify-center rounded-xl transition-colors";
   const current = title ?? NAV.find((n) => isOn(path, n.href))?.label ?? "Staff console";
   return (
     <div className="min-h-dvh md:flex">
-      <aside className="sticky top-0 hidden h-dvh w-[80px] shrink-0 flex-col bg-brand-deep px-3 py-6 text-white md:flex lg:w-[272px] lg:px-5">
-        <Link href="/staff" className="flex justify-center lg:justify-start lg:px-2" aria-label="Staff console">
-          <span className="lg:hidden">
-            <Logo size={40} markOnly light />
-          </span>
-          <span className="hidden lg:block">
-            <Logo light />
-          </span>
+      <aside className="sticky top-0 hidden h-dvh w-[80px] shrink-0 flex-col bg-brand-deep px-3 py-6 text-white md:flex">
+        <Link href="/staff" className="flex justify-center" aria-label="Staff console" title="DaveUp staff console">
+          <Logo size={40} markOnly light />
         </Link>
-        <p className="mt-2 hidden px-2 text-[12px] font-bold uppercase tracking-wider text-white/70 lg:block">DaveUp staff console</p>
         <nav className="mt-10 flex flex-col gap-3" aria-label="Staff console">
           {NAV.map((it) => (
-            <Link key={it.href} href={it.href} title={it.label} aria-current={isOn(path, it.href) ? "page" : undefined} className={`${item} ${isOn(path, it.href) ? "bg-white/15 text-white" : "text-white/70 hover:bg-white/10 hover:text-white"}`}>
-              <Icon size={22}>{it.icon}</Icon>
-              <span className="hidden lg:inline">{it.label}</span>
+            <Link key={it.href} href={it.href} title={it.label} aria-label={it.label} aria-current={isOn(path, it.href) ? "page" : undefined} className={`${item} ${isOn(path, it.href) ? "bg-white/15 text-white" : "text-white/70 hover:bg-white/10 hover:text-white"}`}>
+              <Icon size={24}>{it.icon}</Icon>
             </Link>
           ))}
         </nav>
         <div className="mt-auto flex flex-col gap-2 border-t border-white/15 pt-4">
           {me?.membership?.status === "approved" && (
-            <Link href={me.membership.isAdmin ? "/admin" : "/home"} title="Back to my organization" className={`${item} h-11 text-[14px] text-white/70 hover:bg-white/10 hover:text-white`}>
+            <Link href={me.membership.isAdmin ? "/admin" : "/home"} title="Back to my organization" aria-label="Back to my organization" className={`${item} h-11 text-[14px] text-white/70 hover:bg-white/10 hover:text-white`}>
               <Icon size={20}>{icons.back}</Icon>
-              <span className="hidden lg:inline">Back to my organization</span>
             </Link>
           )}
-          <button onClick={() => void signOut()} title="Sign out" className={`${item} h-11 text-[14px] text-white/70 hover:bg-white/10 hover:text-white`}>
+          <button onClick={() => void signOut()} title="Sign out" aria-label="Sign out" className={`${item} h-11 text-[14px] text-white/70 hover:bg-white/10 hover:text-white`}>
             <Icon size={20}>{icons.signOut}</Icon>
-            <span className="hidden lg:inline">Sign out</span>
           </button>
-          <p className="mt-2 hidden truncate px-2 text-[14px] font-semibold lg:block">{me?.person.fullName}</p>
         </div>
       </aside>
       <div className="min-w-0 flex-1">
@@ -89,10 +81,9 @@ export function StaffScreen({ children, title }: { children: ReactNode; title?: 
       <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-surface-line bg-page/95 backdrop-blur md:hidden">
         <div className="mx-auto flex max-w-md">
           {NAV.map((it) => (
-            <Link key={it.href} href={it.href} className={`flex flex-1 flex-col items-center gap-1 pb-4 pt-2.5 text-[12px] font-semibold ${isOn(path, it.href) ? "text-brand" : "text-ink-muted"}`}>
+            <Link key={it.href} href={it.href} aria-label={it.label} title={it.label} className={`flex flex-1 flex-col items-center gap-1.5 pb-4 pt-2.5 ${isOn(path, it.href) ? "text-brand" : "text-ink-muted"}`}>
               <span className={`mb-0.5 h-[3px] w-8 rounded-full ${isOn(path, it.href) ? "bg-brand" : "bg-transparent"}`} />
               <Icon size={24}>{it.icon}</Icon>
-              {it.label.split(" ")[0]}
             </Link>
           ))}
         </div>
@@ -107,13 +98,15 @@ export const planLabel = { basic: "Basic", standard: "Standard", pro: "Pro", cam
 export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 export const fmtDateTime = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
-/** "staff.church_suspended" -> "Suspended the church" */
+/** "staff.church_suspended" -> "Suspended the organization" */
 export function actionLabel(action: string): string {
   const map: Record<string, string> = {
     "staff.church_verified": "Verified the organization",
     "staff.church_suspended": "Suspended the organization",
     "staff.church_unverified": "Marked the organization unverified",
     "staff.church_plan": "Changed the plan",
+    "staff.church_renamed": "Renamed the organization",
+    "church.renamed": "Renamed the organization",
     "staff.granted": "Gave staff access",
     "staff.revoked": "Removed staff access",
     "cell.created": "Created a cell",

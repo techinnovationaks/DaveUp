@@ -98,7 +98,7 @@ function ScheduleForm({ rel, onDone }: { rel: string; onDone: (m: MeetingsDto | 
           <input type="datetime-local" required className={inputClass} value={when} onChange={(e) => setWhen(e.target.value)} />
         </Field>
         <Field label="Where (optional)">
-          <input className={inputClass} placeholder="Church hall, a call, a home" value={place} onChange={(e) => setPlace(e.target.value)} maxLength={120} />
+          <input className={inputClass} placeholder="Meeting hall, a call, a home" value={place} onChange={(e) => setPlace(e.target.value)} maxLength={120} />
         </Field>
       </div>
       <Field label="Agenda (optional)">

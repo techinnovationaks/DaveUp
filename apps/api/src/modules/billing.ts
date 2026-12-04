@@ -43,6 +43,8 @@ import {
   type BillingSelection,
   type BillingVerifyDto,
   type CouponDto,
+  HeardAboutSchema,
+  type HeardAbout,
   type ChurchPlan,
 } from "@daveup/shared";
 import { config } from "../config";
@@ -549,7 +551,7 @@ const paymentsOff = () => conflict("PAYMENTS_OFF", "Online payment is not set up
 async function billingDto(churchId: string): Promise<BillingDto> {
   const now = new Date();
   const b = await billingRow(ownerDb, churchId);
-  const church = await ownerDb.selectFrom("church").select(["plan", "seats", "member_packs"]).where("id", "=", churchId).executeTakeFirstOrThrow();
+  const church = await ownerDb.selectFrom("church").select(["plan", "seats", "member_packs", "heard_about"]).where("id", "=", churchId).executeTakeFirstOrThrow();
   const payments = await ownerDb.selectFrom("billing_payment").selectAll().where("church_id", "=", churchId).orderBy("created_at", "desc").limit(24).execute();
   const paying = b.status === "active" || b.status === "canceling" || b.status === "grace";
   return {
@@ -568,6 +570,7 @@ async function billingDto(churchId: string): Promise<BillingDto> {
     nextChange: b.next_plan && b.next_interval ? { plan: b.next_plan, seats: b.next_seats ?? 1, memberPacks: b.next_packs ?? 0, interval: b.next_interval } : null,
     billingEmail: b.billing_email,
     card: b.auth_code ? b.auth_label || "Saved card" : null,
+    heardAbout: (church.heard_about as HeardAbout | null) ?? null,
     usage: await churchUsage(ownerDb, churchId),
     limits: limitsFor(church.plan, church.seats, church.member_packs),
     payments: payments.map(paymentDto),
@@ -735,6 +738,18 @@ export async function billingRoutes(app: FastifyInstance) {
     await billingRow(ownerDb, churchId);
     await ownerDb.updateTable("church_billing").set({ billing_email: email, updated_at: new Date() }).where("church_id", "=", churchId).execute();
     await audit(ownerDb, { churchId, actorId: ctx.personId, action: "billing.contact_changed", targetType: "church", targetId: churchId });
+    return billingDto(churchId);
+  });
+
+  /** "How did you know about DaveUp?" (optional, answered once on the payment page). */
+  app.put("/billing/heard-about", async (req): Promise<BillingDto> => {
+    const ctx = await requireAdmin(req);
+    const { source, detail } = parse(HeardAboutSchema, req.body);
+    const churchId = ctx.membership.churchId;
+    // Only referrals and "something else" carry a detail.
+    const keep = (source === "referral" || source === "other") && detail ? detail : null;
+    await ownerDb.updateTable("church").set({ heard_about: source, heard_about_detail: keep, heard_about_at: new Date() }).where("id", "=", churchId).execute();
+    await audit(ownerDb, { churchId, actorId: ctx.personId, action: "billing.heard_about", targetType: "church", targetId: churchId, data: { source } });
     return billingDto(churchId);
   });
 

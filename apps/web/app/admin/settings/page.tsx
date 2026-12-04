@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import type { AdminOverviewDto } from "@daveup/shared";
 import { ConsoleScreen, useSignOut } from "@/components/ConsoleShell";
-import { Button, Card, ErrorText, Eyebrow, H1, Loading, Row } from "@/components/ui";
+import { Button, Card, ErrorText, Eyebrow, H1, Loading, Row, inputClass } from "@/components/ui";
 import { api, useAction, useApi } from "@/lib/api";
 import { contactsOf } from "@/lib/labels";
-import { useGuard } from "@/lib/session";
+import { useGuard, useSession } from "@/lib/session";
 import { NotifyToggle } from "@/components/EmailSettings";
 import { ThemeSetting } from "@/components/ThemeToggle";
 
@@ -43,6 +44,53 @@ function ListingToggle() {
   );
 }
 
+/** The organization's name, with a Rename button that edits it in place. */
+function OrgName({ name, city, onRenamed }: { name: string; city: string; onRenamed: () => Promise<void> }) {
+  const { reload } = useSession();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(name);
+  const { busy, error, setError, run } = useAction();
+  const save = () =>
+    run(async () => {
+      await api("/admin/organization/name", { method: "PUT", body: { name: value.trim() } });
+      await Promise.all([onRenamed(), reload()]);
+      setEditing(false);
+    });
+  if (!editing) {
+    return (
+      <div className="flex items-center gap-4 py-3">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[16px] font-semibold text-ink">{name}</p>
+          <p className="text-[14px] text-ink-muted">{city}</p>
+        </div>
+        <button
+          onClick={() => (setValue(name), setError(null), setEditing(true))}
+          className="shrink-0 rounded-full border border-surface-line px-4 py-2 text-[14px] font-semibold text-brand hover:border-brand"
+        >
+          Rename
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form className="py-3" onSubmit={(e) => (e.preventDefault(), void save())}>
+      <label className="mb-1 block text-[14px] font-semibold text-ink" htmlFor="org-name">
+        Organization name
+      </label>
+      <input id="org-name" className={inputClass} value={value} onChange={(e) => setValue(e.target.value)} maxLength={120} autoFocus />
+      {error && <p className="mt-1 text-[14px] text-danger">{error}</p>}
+      <div className="mt-3 flex gap-2">
+        <Button type="submit" disabled={busy || value.trim().length < 3 || value.trim() === name} className="!w-auto px-6">
+          {busy ? "Saving…" : "Save name"}
+        </Button>
+        <Button type="button" variant="secondary" onClick={() => setEditing(false)} className="!w-auto px-6">
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 export default function Settings() {
   const { me, ready } = useGuard("admin");
   const ov = useApi<AdminOverviewDto>(ready ? "/admin/overview" : null);
@@ -61,7 +109,8 @@ export default function Settings() {
         <Card className="mb-4">
           <Eyebrow className="mb-1">Organization</Eyebrow>
           <div className="divide-y divide-surface-line">
-            <Row href="/admin/setup/profile" title={c.name} sub={c.city} />
+            <OrgName name={c.name} city={c.city} onRenamed={ov.reload} />
+            <Row href="/admin/setup/profile" title="Organization profile" sub="City, email and type" />
             <Row href="/admin/setup" title="Organization setup" sub="Departments, cells, administrators and invites" />
             <Row title="Organization code" sub={<span className="font-mono font-bold tracking-[0.2em] text-ink">{c.joinCode}</span>} />
             <Row title="Verification" sub={c.status === "verified" ? "Verified by DaveUp" : c.status === "suspended" ? "Suspended" : "Waiting for DaveUp verification"} />

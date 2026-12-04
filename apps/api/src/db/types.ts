@@ -57,7 +57,20 @@ export interface ChurchTable {
   listed: Generated<boolean>;
   contact_email: string | null;
   org_type: Generated<"church" | "campus" | "mentorship" | "apprenticeship">;
+  heard_about: string | null;
+  heard_about_detail: string | null;
+  heard_about_at: NullableTimestamp;
   created_at: Timestamp;
+}
+
+export interface PageViewTable {
+  id: Generated<string>;
+  created_at: Generated<Date>;
+  path: string;
+  visitor_id: string;
+  referrer_host: string | null;
+  utm_source: string | null;
+  signed_in: Generated<boolean>;
 }
 
 export interface DepartmentTable {
@@ -519,4 +532,5 @@ export interface DB {
   person_block: PersonBlockTable;
   coupon: CouponTable;
   coupon_redemption: CouponRedemptionTable;
+  page_view: PageViewTable;
 }

@@ -64,22 +64,21 @@ export function ConversationList({ selectedId }: { selectedId: string | null }) 
     });
 
   return (
-    <div className="flex h-full flex-col bg-page">
+    <div className="relative flex h-full flex-col bg-page">
+      {/* New chat: a floating button at the bottom of the list. */}
+      <button onClick={() => setPicking(true)} aria-label="New chat" title="New chat" className="absolute bottom-5 right-5 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-brand text-on-brand shadow-[0_8px_24px_-8px_rgba(1,253,255,.6)] hover:bg-brand-dark">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </button>
       <div className="space-y-4 px-4 pb-3 pt-5">
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="font-display text-[40px] font-extrabold leading-none tracking-tight text-ink md:text-[30px]">Spaces</h1>
-          <button onClick={() => setPicking(true)} aria-label="New chat" title="New chat" className="flex h-14 w-14 items-center justify-center rounded-full bg-brand text-on-brand shadow-[0_8px_24px_-8px_rgba(1,253,255,.6)] hover:bg-brand-dark md:h-11 md:w-11">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </button>
-        </div>
-        <label className="flex items-center gap-3 rounded-full border border-surface-line bg-card px-5 py-3.5 text-ink-muted focus-within:border-brand">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+        <h1 className="font-display text-[40px] font-extrabold leading-none tracking-tight text-ink md:text-[30px]">Spaces</h1>
+        <label className="flex min-h-[56px] w-full items-center gap-3 rounded-full border border-surface-line bg-card px-5 text-ink-muted focus-within:border-brand">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
             <circle cx="11" cy="11" r="7" />
             <path d="M21 21l-4.3-4.3" />
           </svg>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people and spaces" className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-muted" aria-label="Search people and spaces" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people and spaces" className="h-full min-w-0 flex-1 bg-transparent py-3.5 text-[17px] text-ink outline-none placeholder:text-ink-muted" aria-label="Search people and spaces" />
         </label>
 
         {cells.length > 0 && !q && (

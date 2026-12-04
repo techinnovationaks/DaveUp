@@ -18,22 +18,22 @@ export default function RegisterChurch() {
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
   const [email, setEmail] = useState("");
+  // On by default when the account has an email: the organization uses the same address.
+  const [sameEmail, setSameEmail] = useState(true);
   const [agreed, setAgreed] = useState(false);
   const [step, setStep] = useState<"type" | "profile">("type");
   const [orgType, setOrgType] = useState<OrgType>("church");
   const [listed, setListed] = useState(false);
   const { busy, error, run } = useAction();
 
-  // The organization's email starts as your own.
-  useEffect(() => {
-    if (me?.person.email && !email) setEmail(me.person.email);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me]);
+  const myEmail = me?.person.email ?? "";
+  // The organization's email: your own (ticked), or another address you type.
+  const orgEmail = sameEmail && myEmail ? myEmail : email;
 
   // Create the organization, then choose its plan (the one picked on the pricing page, if any).
   const submit = () =>
     run(async () => {
-      await api<Registered>("/churches", { method: "POST", body: { name: name.trim(), city: city.trim(), email: email.trim(), acceptTerms: true, orgType, listed: orgType === "church" ? true : listed } });
+      await api<Registered>("/churches", { method: "POST", body: { name: name.trim(), city: city.trim(), email: orgEmail.trim(), acceptTerms: true, orgType, listed: orgType === "church" ? true : listed } });
       await reload();
       const plan = new URLSearchParams(window.location.search).get("plan");
       router.replace(`/admin/billing/change?setup=1${plan ? `&plan=${encodeURIComponent(plan)}` : ""}`);
@@ -45,13 +45,13 @@ export default function RegisterChurch() {
   }, [loading, me, router]);
 
   if (loading || !me) return <Loading />;
-  const validEmail = /^\S+@\S+\.\S+$/.test(email.trim());
+  const validEmail = /^\S+@\S+\.\S+$/.test(orgEmail.trim());
 
   if (step === "type") {
     return (
       <AuthScreen>
         <TopBar back="/start" title="Register your organization" />
-        <H1 sub="Run discipleship for your church, campus, mentees or apprentices. Same twelve areas, your words.">Create your organization</H1>
+        <H1 sub="Run discipleship for your organization, campus, mentees or apprentices. Same twelve areas, your words.">Create your organization</H1>
         <OrgTypePicker value={orgType} onChange={setOrgType} />
         <div className="mb-6 rounded-card border border-dashed border-surface-line px-4 py-3 text-[15px] text-ink-muted">
           The type only sets your default words. You can change it later. Churches are listed in the DaveUp organization search. Other organizations choose whether to be listed.
@@ -78,9 +78,20 @@ export default function RegisterChurch() {
         <Field label="City">
           <input className={inputClass} value={city} onChange={(e) => setCity(e.target.value)} />
         </Field>
-        <Field label="Organization email" hint="For receipts and messages from DaveUp. You can change it later.">
-          <input className={inputClass} type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="office@yourorganization.org" />
-        </Field>
+        {myEmail && (
+          <label className="mb-3 flex cursor-pointer items-start gap-3 text-[15px] leading-snug text-ink">
+            <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-brand" checked={sameEmail} onChange={(e) => setSameEmail(e.target.checked)} />
+            <span>
+              Use my account email for the organization
+              <span className="block text-[14px] text-ink-muted">{myEmail}</span>
+            </span>
+          </label>
+        )}
+        {!(sameEmail && myEmail) && (
+          <Field label="Organization email" hint="For receipts and messages from DaveUp. You can change it later.">
+            <input className={inputClass} type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="office@yourorganization.org" />
+          </Field>
+        )}
         {orgType !== "church" && (
           <label className="mb-4 flex cursor-pointer items-start gap-3 text-[14px] leading-snug text-ink-muted">
             <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-brand" checked={listed} onChange={(e) => setListed(e.target.checked)} />

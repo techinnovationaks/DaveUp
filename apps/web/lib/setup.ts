@@ -3,7 +3,7 @@ import { ORG_TYPE_INFO, plural, type OrgSetupDto, type SetupStepKey } from "@dav
 /** Title and link of each setup step, in the organization's own words. */
 export function stepInfo(s: OrgSetupDto, key: SetupStepKey): { title: string; href: string } {
   const w = ORG_TYPE_INFO[s.orgType].words;
-  const org = s.orgType === "church" ? "Church" : "Organization";
+  const org = "Organization";
   switch (key) {
     case "profile":
       return { title: `${org} profile`, href: "/admin/setup/profile" };
@@ -14,7 +14,7 @@ export function stepInfo(s: OrgSetupDto, key: SetupStepKey): { title: string; hr
     case "structure":
       return { title: `${plural(w.department)} and ${plural(w.cell).toLowerCase()}`, href: "/admin/setup/structure" };
     case "content":
-      return { title: s.orgType === "church" ? "Church theology and content" : "Your own content", href: "/training" };
+      return { title: s.orgType === "church" ? "Theology and content" : "Your own content", href: "/training" };
     case "disciplers":
       return { title: `Approve your first ${plural(w.discipler).toLowerCase()}`, href: "/admin/approvals" };
     case "invite":

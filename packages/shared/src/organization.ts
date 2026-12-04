@@ -41,6 +41,9 @@ export const OrgProfileSchema = z.object({
   orgType: z.enum(ORG_TYPES),
 });
 
+/** Rename an organization (its administrators, or DaveUp staff). */
+export const OrgRenameSchema = z.object({ name: z.string().trim().min(3, "The name needs at least 3 characters").max(120) });
+
 export interface DepartmentDto {
   id: string;
   name: string;

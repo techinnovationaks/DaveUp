@@ -5,6 +5,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
+  HEARD_ABOUT,
+  HEARD_ABOUT_LABEL,
   MEMBERS_PER_LEADER,
   PLAN_INFO,
   START_MAX_LEADERS,
@@ -14,6 +16,7 @@ import {
   type BillingDto,
   type BillingInterval,
   type BillingQuoteDto,
+  type HeardAbout,
   type SelfServePlan,
 } from "@daveup/shared";
 import { ConsoleScreen } from "@/components/ConsoleShell";
@@ -75,6 +78,8 @@ export default function ChangePlan() {
   const [code, setCode] = useState("");
   const [applied, setApplied] = useState("");
   const [started, setStarted] = useState(false);
+  const [heard, setHeard] = useState<HeardAbout | "">("");
+  const [heardDetail, setHeardDetail] = useState("");
 
   // Start from the organization's current plan, or the plan picked on the pricing page.
   const b = billing.data;
@@ -127,6 +132,7 @@ export default function ChangePlan() {
   const go = () =>
     run(async () => {
       if (needEmail) await api("/billing/contact", { method: "PUT", body: { email } });
+      if (heard) await api("/billing/heard-about", { method: "PUT", body: { source: heard, detail: heardDetail.trim() || undefined } });
       const r = await api<BillingCheckoutDto>("/billing/checkout", { method: "POST", body: { plan, interval, seats: plan === "basic" ? 1 : seats, memberPacks: 0, couponCode: applied || undefined } });
       if (r.mode === "pay" && r.authorizationUrl) window.location.assign(r.authorizationUrl);
       else router.push(new URLSearchParams(window.location.search).get("setup") ? "/admin/setup" : "/admin/billing");
@@ -162,10 +168,10 @@ export default function ChangePlan() {
               1 leader and up to 3 members. Unlimited departments and cells, journal and assessments. 1 GB storage.
             </PlanCard>
             <PlanCard title="Standard" price={`${per("standard")} / leader / ${interval}`} note={`1 to ${PLAN_INFO.standard.maxLeaders} leaders`} selected={plan === "standard"} onChoose={() => choose("standard")}>
-              For a growing church, fellowship or coaching organization. {MEMBERS_PER_LEADER} members per leader, 2 GB storage per leader.
+              For a growing organization, fellowship or coaching group. {MEMBERS_PER_LEADER} members per leader, 2 GB storage per leader.
             </PlanCard>
             <PlanCard title="Pro" price={`${per("pro")} / leader / ${interval}`} note={`1 to ${PLAN_INFO.pro.maxLeaders} leaders`} selected={plan === "pro"} onChoose={() => choose("pro")}>
-              For large churches and multi-site organizations. Everything in Standard, 5 GB storage per leader.
+              For large and multi-site organizations. Everything in Standard, 5 GB storage per leader.
             </PlanCard>
             <a href="/admin/billing/talk?plan=campus" className="block rounded-card border border-surface-line bg-card p-5 hover:border-brand-line">
               <div className="flex items-baseline justify-between gap-2">
@@ -269,6 +275,40 @@ export default function ChangePlan() {
             <Field label="Billing email" hint="The receipt goes here.">
               <input className={inputClass} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="accounts@yourorganization.org" />
             </Field>
+          )}
+
+          {!b.heardAbout && (
+            <Card>
+              <label htmlFor="heard-about" className="block text-[16px] font-bold text-ink">
+                How did you know about DaveUp? <span className="font-normal text-ink-muted">(optional)</span>
+              </label>
+              <p className="mb-3 mt-0.5 text-[14px] text-ink-muted">It helps us reach more organizations, and thank the people who refer you.</p>
+              <select id="heard-about" className={inputClass} value={heard} onChange={(e) => setHeard(e.target.value as HeardAbout | "")}>
+                <option value="">Choose one</option>
+                {HEARD_ABOUT.map((h) => (
+                  <option key={h} value={h}>
+                    {HEARD_ABOUT_LABEL[h]}
+                  </option>
+                ))}
+              </select>
+              {(heard === "referral" || heard === "other") && (
+                <div className="mt-3">
+                  <Field label={heard === "referral" ? "Who referred you? (optional)" : "Tell us where (optional)"} hint={heard === "referral" ? "Their name, phone number or email, so we can thank them." : undefined}>
+                    <input className={inputClass} value={heardDetail} onChange={(e) => setHeardDetail(e.target.value)} maxLength={200} />
+                  </Field>
+                </div>
+              )}
+              {heard && quote?.mode === "none" && (
+                <Button
+                  variant="secondary"
+                  className="mt-3"
+                  disabled={busy}
+                  onClick={() => void run(async () => billing.setData(await api<BillingDto>("/billing/heard-about", { method: "PUT", body: { source: heard, detail: heardDetail.trim() || undefined } })))}
+                >
+                  Save answer
+                </Button>
+              )}
+            </Card>
           )}
 
           <ErrorText>{error}</ErrorText>

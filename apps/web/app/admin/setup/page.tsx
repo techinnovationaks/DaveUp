@@ -18,7 +18,7 @@ export default function Setup() {
   const done = setupDone(s);
   const total = s.steps.length;
   const left = minutesLeft(s);
-  const whole = s.orgType === "church" ? "the whole church" : "everyone";
+  const whole = s.orgType === "church" ? "the whole organization" : "everyone";
 
   return (
     <ConsoleScreen narrow>
@@ -72,7 +72,7 @@ export default function Setup() {
 
       <p className="text-center">
         <Link href="/admin" className="text-[16px] font-bold text-brand hover:underline">
-          Skip to the {s.orgType === "church" ? "church" : "organization"} overview
+          Skip to the organization overview
         </Link>
       </p>
     </ConsoleScreen>

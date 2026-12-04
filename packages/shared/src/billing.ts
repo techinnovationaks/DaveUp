@@ -233,6 +233,8 @@ export interface BillingDto {
   billingEmail: string | null;
   /** e.g. "Visa ending 4081"; renewals are charged to it automatically. */
   card: string | null;
+  /** The answer to "How did you know about DaveUp?", once given. */
+  heardAbout: HeardAbout | null;
   usage: { disciplers: number; disciples: number; cells: number };
   limits: PlanLimits;
   payments: BillingPaymentDto[];
@@ -306,4 +308,53 @@ export function couponLabel(c: { kind: "percent" | "amount"; value: number; paym
 export function couponDiscount(c: { kind: "percent" | "amount"; value: number }, amountKobo: number): number {
   const d = c.kind === "percent" ? Math.floor((amountKobo * c.value) / 100) : c.value;
   return Math.max(0, Math.min(amountKobo, d));
+}
+
+/** "How did you know about DaveUp?": asked once, optionally, on the payment page. */
+export const HEARD_ABOUT = ["referral", "organization", "whatsapp", "facebook", "instagram", "tiktok", "youtube", "x", "linkedin", "search", "event", "advert", "other"] as const;
+export type HeardAbout = (typeof HEARD_ABOUT)[number];
+export const HEARD_ABOUT_LABEL: Record<HeardAbout, string> = {
+  referral: "A friend or colleague told me",
+  organization: "Through an organization I belong to",
+  whatsapp: "WhatsApp",
+  facebook: "Facebook",
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  youtube: "YouTube",
+  x: "X (Twitter)",
+  linkedin: "LinkedIn",
+  search: "Google or another search engine",
+  event: "An event or conference",
+  advert: "An advert",
+  other: "Something else",
+};
+export const HeardAboutSchema = z.object({
+  source: z.enum(HEARD_ABOUT),
+  /** Who referred them (name, phone, email or code), or what "something else" was. */
+  detail: z.string().trim().max(200).optional(),
+});
+
+/** Staff console: how organizations found DaveUp. */
+export interface StaffMarketingDto {
+  channels: { source: HeardAbout; organizations: number }[];
+  /** Organizations that have not answered. */
+  unanswered: number;
+  /** Referrals and "something else" answers, newest first, so referrers can be rewarded. */
+  details: { churchId: string; churchName: string; source: HeardAbout; detail: string; at: string }[];
+}
+
+/** Staff console: site visits (page views, and unique visitors by a random browser id). */
+export interface StaffVisitsDto {
+  days: number;
+  today: { views: number; visitors: number };
+  last7Days: { views: number; visitors: number };
+  /** The last `days` days. */
+  range: { views: number; visitors: number };
+  /** The same, counting only visitors who were not signed in (the public website). */
+  rangeSignedOut: { views: number; visitors: number };
+  allTime: { views: number; visitors: number };
+  daily: { date: string; views: number; visitors: number }[];
+  topPages: { path: string; views: number; visitors: number }[];
+  /** Where visitors came from: a campaign tag (utm_source) or the referring site. */
+  topSources: { source: string; visitors: number }[];
 }
