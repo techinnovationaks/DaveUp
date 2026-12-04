@@ -20,7 +20,6 @@ const FILTERS: { key: Filter; label: string; test: (m: ChurchMemberDto) => boole
   { key: "admins", label: "Administrators", test: (m) => m.isAdmin },
 ];
 
-const participationLabel = { grow: "Wants to grow", disciple: "Disciples others", both: "Grows and disciples" } as const;
 const joined = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 export default function Members() {
@@ -114,7 +113,7 @@ export default function Members() {
                 aria-selected={on}
                 onClick={() => setFilter(f.key)}
                 className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-[14px] font-semibold transition-colors ${
-                  on ? "border-ink bg-ink text-white" : "border-surface-line bg-card text-ink hover:border-ink-faint"
+                  on ? "border-ink bg-ink text-page" : "border-surface-line bg-card text-ink hover:border-ink-faint"
                 }`}
               >
                 {f.label}
@@ -123,7 +122,7 @@ export default function Members() {
             );
           })}
         </div>
-        <input className={`${inputClass} lg:max-w-xs`} placeholder="Search by name, email, phone or department" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className={`${inputClass} w-full lg:min-w-[360px] lg:max-w-xl lg:flex-1`} placeholder="Search by name, email, phone or department" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
       {shown.length === 0 ? (
@@ -175,7 +174,6 @@ export default function Members() {
                             {m.fullName ?? "No name yet"}
                             {m.personId === me!.person.id && <span className="ml-1.5 text-[13px] font-normal text-ink-muted">(you)</span>}
                           </span>
-                          <span className="block truncate text-[13px] text-ink-muted">{participationLabel[m.participation]}</span>
                         </span>
                       </span>
                     </td>

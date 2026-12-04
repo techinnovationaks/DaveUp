@@ -13,6 +13,7 @@ export interface PersonTable {
   notify_email: Generated<boolean>;
   is_super_admin: Generated<boolean>;
   google_sub: string | null;
+  terms_accepted_at: NullableTimestamp;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -54,7 +55,30 @@ export interface ChurchTable {
   seats: Generated<number>;
   member_packs: Generated<number>;
   listed: Generated<boolean>;
+  contact_email: string | null;
+  org_type: Generated<"church" | "campus" | "mentorship" | "apprenticeship">;
+  heard_about: string | null;
+  heard_about_detail: string | null;
+  heard_about_at: NullableTimestamp;
   created_at: Timestamp;
+}
+
+export interface PageViewTable {
+  id: Generated<string>;
+  created_at: Generated<Date>;
+  path: string;
+  visitor_id: string;
+  referrer_host: string | null;
+  utm_source: string | null;
+  signed_in: Generated<boolean>;
+}
+
+export interface DepartmentTable {
+  id: Generated<string>;
+  church_id: string;
+  name: string;
+  created_by: string;
+  created_at: Generated<Date>;
 }
 
 export interface MembershipTable {
@@ -336,6 +360,8 @@ export interface ChurchBillingTable {
   next_blocks: number | null;
   next_seats: number | null;
   next_packs: number | null;
+  coupon_id: string | null;
+  coupon_payments_left: Generated<number>;
   next_interval: Interval | null;
   billing_email: string | null;
   auth_code: string | null;
@@ -357,6 +383,8 @@ export interface BillingPaymentTable {
   extra_blocks: Generated<number>;
   seats: Generated<number>;
   member_packs: Generated<number>;
+  coupon_id: string | null;
+  discount_kobo: Generated<number>;
   amount_kobo: number;
   period_price_kobo: number;
   founding: Generated<boolean>;
@@ -446,6 +474,28 @@ export interface PersonBlockTable {
   created_at: Timestamp;
 }
 
+export interface CouponTable {
+  id: Generated<string>;
+  code: string;
+  kind: "percent" | "amount";
+  value: number;
+  payments: Generated<number>;
+  expires_at: NullableTimestamp;
+  max_redemptions: number | null;
+  redemptions: Generated<number>;
+  active: Generated<boolean>;
+  note: string | null;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+
+export interface CouponRedemptionTable {
+  coupon_id: string;
+  church_id: string;
+  payment_id: string;
+  created_at: Timestamp;
+}
+
 export interface DB {
   person: PersonTable;
   otp_challenge: OtpChallengeTable;
@@ -466,6 +516,7 @@ export interface DB {
   notification: NotificationTable;
   conversation: ConversationTable;
   conversation_member: ConversationMemberTable;
+  department: DepartmentTable;
   shared_file: SharedFileTable;
   call_session: CallSessionTable;
   call_participant: CallParticipantTable;
@@ -479,4 +530,7 @@ export interface DB {
   lesson: LessonTable;
   lesson_progress: LessonProgressTable;
   person_block: PersonBlockTable;
+  coupon: CouponTable;
+  coupon_redemption: CouponRedemptionTable;
+  page_view: PageViewTable;
 }

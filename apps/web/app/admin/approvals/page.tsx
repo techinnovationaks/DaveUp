@@ -6,7 +6,6 @@ import { api, useAction, useApi } from "@/lib/api";
 import { useGuard } from "@/lib/session";
 import { contactOf } from "@/lib/labels";
 
-const participationLabel = { grow: "Wants to grow", disciple: "Disciples others", both: "Both" } as const;
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
 export default function Approvals() {
@@ -70,7 +69,7 @@ export default function Approvals() {
 
       {members.length > 0 && (
         <Section title={`New members (${members.length})`}>
-          <Table head={["New member", "Contact", "Department", "How they will use DaveUp", "Decision"]}>
+          <Table head={["New member", "Contact", "Department", "Decision"]}>
             {members.map((m) => (
               <tr key={m.membershipId}>
                 <Td>
@@ -78,7 +77,6 @@ export default function Approvals() {
                 </Td>
                 <Td muted>{contactOf(m)}</Td>
                 <Td muted>{m.department ?? "None"}</Td>
-                <Td muted>{participationLabel[m.participation]}</Td>
                 <Td>
                   <Decision disabled={busy} onApprove={() => decide(`/admin/members/${m.membershipId}/approve`)} onDecline={() => decide(`/admin/members/${m.membershipId}/reject`)} />
                 </Td>
@@ -91,7 +89,7 @@ export default function Approvals() {
                 <p className="text-[16px] font-bold text-ink">{m.fullName ?? "No name yet"}</p>
                 <p className="text-[14px] text-ink-muted">
                   {contactOf(m)}
-                  {m.department ? ` · ${m.department}` : ""} · {participationLabel[m.participation]}
+                  {m.department ? ` · ${m.department}` : ""}
                 </p>
                 <Decision disabled={busy} onApprove={() => decide(`/admin/members/${m.membershipId}/approve`)} onDecline={() => decide(`/admin/members/${m.membershipId}/reject`)} />
               </div>

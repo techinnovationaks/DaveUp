@@ -14,7 +14,7 @@ export function ChatScreen({ selectedId }: { selectedId: string | null }) {
   return (
     <Screen fill nav={!selectedId}>
       <div className="flex h-full">
-        <div className={`h-full w-full border-r border-surface-line md:w-[320px] md:shrink-0 lg:w-[360px] ${selectedId ? "hidden md:block" : "block"}`}>
+        <div className={`h-full w-full border-r border-surface-line md:w-[380px] md:shrink-0 lg:w-[440px] ${selectedId ? "hidden md:block" : "block"}`}>
           <ConversationList selectedId={selectedId} />
         </div>
         <div className={`h-full min-w-0 flex-1 ${selectedId ? "block" : "hidden md:block"}`}>

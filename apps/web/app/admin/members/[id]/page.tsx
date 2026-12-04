@@ -10,7 +10,6 @@ import { api, useAction, useApi } from "@/lib/api";
 import { contactsOf, fmtDay, historyLabel, statusLabel } from "@/lib/labels";
 import { useGuard } from "@/lib/session";
 
-const participationLabel = { grow: "Wants to grow", disciple: "Disciples others", both: "Grows and disciples" } as const;
 
 /** One member in the Church console (PRD 33.9): roles and connections, never private content. */
 export default function MemberDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -103,10 +102,6 @@ export default function MemberDetail({ params }: { params: Promise<{ id: string 
               </Button>
             </div>
             <dl className="space-y-2 text-[15px]">
-              <div className="flex justify-between gap-3">
-                <dt className="text-ink-muted">How they use DaveUp</dt>
-                <dd className="text-ink">{participationLabel[m.participation]}</dd>
-              </div>
               <div className="flex justify-between gap-3">
                 <dt className="text-ink-muted">Joined</dt>
                 <dd className="text-ink">{fmtDay(m.joinedAt, true)}</dd>

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { MAX_ACTIVE_DISCIPLES, type AdminOverviewDto } from "@daveup/shared";
+import { MAX_ACTIVE_DISCIPLES, type AdminOverviewDto, type OrgSetupDto } from "@daveup/shared";
+import { minutesLeft, setupComplete, setupDone } from "@/lib/setup";
 import { ConsoleScreen } from "@/components/ConsoleShell";
 import { BillingNotice } from "@/components/console/billing";
 import { InviteCard } from "@/components/console/InviteCard";
@@ -13,6 +14,7 @@ import { firstName, greeting } from "@/lib/labels";
 export default function Overview() {
   const { me, ready } = useGuard("admin");
   const ov = useApi<AdminOverviewDto>(ready ? "/admin/overview" : null);
+  const setup = useApi<OrgSetupDto>(ready ? "/admin/setup" : null);
 
   if (!ready || ov.loading) return <Loading />;
   const o = ov.data;
@@ -33,6 +35,19 @@ export default function Overview() {
       </H1>
       <ErrorText>{ov.error?.message}</ErrorText>
       <BillingNotice />
+      {setup.data && !setupComplete(setup.data) && (
+        <Link href="/admin/setup" className="mb-6 block rounded-card border border-brand-line bg-brand-soft p-5 transition-colors hover:border-brand">
+          <span className="flex items-center justify-between gap-4">
+            <span className="text-[17px] font-bold text-ink">Set up your organization</span>
+            <span className="text-[14px] text-ink-muted">
+              {setupDone(setup.data)} of {setup.data.steps.length} steps done · about {minutesLeft(setup.data)} min left
+            </span>
+          </span>
+          <span className="mt-3 block h-2 overflow-hidden rounded-full bg-surface-line">
+            <span className="block h-full rounded-full bg-brand" style={{ width: `${(setupDone(setup.data) / setup.data.steps.length) * 100}%` }} />
+          </span>
+        </Link>
+      )}
 
       {o && (
         <>
@@ -68,7 +83,9 @@ export default function Overview() {
               )}
             </Card>
 
-            <InviteCard code={o.church.joinCode} name={o.church.name} />
+            <div id="invite" className="scroll-mt-24">
+              <InviteCard code={o.church.joinCode} name={o.church.name} />
+            </div>
             <Card>
               <div className="flex items-center gap-2 text-[14px]">
                 <span className={`h-2 w-2 rounded-full ${o.church.status === "verified" ? "bg-ok" : "bg-warn"}`} />

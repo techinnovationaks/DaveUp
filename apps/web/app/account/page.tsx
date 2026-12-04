@@ -4,6 +4,7 @@ import { Button, Card, Loading, Row, Screen, TopBar } from "@/components/ui";
 import { api, useAction, useApi } from "@/lib/api";
 import type { BlockedPersonDto, MeDto } from "@daveup/shared";
 import { switchOrganization } from "@/components/OrgSwitcher";
+import { ThemeSetting } from "@/components/ThemeToggle";
 
 /** Every organization the person belongs to, with a way to switch or join another. */
 function Organizations({ me }: { me: MeDto }) {
@@ -76,7 +77,6 @@ import { useGuard, useSession } from "@/lib/session";
 import { contactsOf } from "@/lib/labels";
 import { NotifyToggle } from "@/components/EmailSettings";
 
-const participationLabel = { grow: "I want to grow", disciple: "I disciple others", both: "Both" } as const;
 
 export default function Account() {
   const router = useRouter();
@@ -114,7 +114,6 @@ export default function Account() {
         <div className="divide-y divide-surface-line">
           <Row href="/profile" title={me.person.fullName} sub={contactsOf(me.person) || "Add an email in your profile"} />
           <Row title={m.churchName} sub={`${m.churchCity}${m.department ? ` · ${m.department}` : ""}${m.isAdmin ? " · Administrator" : ""}`} />
-          <Row title="How I use DaveUp" sub={participationLabel[m.participation]} />
           <Row
             href="/discipler-request"
             title="Discipler status"
@@ -125,9 +124,18 @@ export default function Account() {
       </Card>
       <Organizations me={me} />
       <Card className="mb-4">
+        <ThemeSetting />
+      </Card>
+      <Card className="mb-4">
         <NotifyToggle me={me} />
       </Card>
       <Blocked />
+      <Card className="mb-4">
+        <div className="divide-y divide-surface-line">
+          <Row href="/privacy" title="Privacy Policy" sub="How your data is used" />
+          <Row href="/terms" title="Terms and Conditions" sub="Using DaveUp" />
+        </div>
+      </Card>
       <Button
         variant="secondary"
         disabled={busy}

@@ -44,7 +44,7 @@ export default function StaffChurches() {
             </button>
           ))}
         </div>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or city" className={`${inputClass} py-2.5 md:max-w-xs`} aria-label="Search organizations" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or city" className={`${inputClass} w-full md:max-w-xl md:flex-1`} aria-label="Search organizations" />
       </div>
       <ErrorText>{list.error?.message}</ErrorText>
       {list.loading ? (

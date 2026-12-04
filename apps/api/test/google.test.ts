@@ -81,7 +81,7 @@ describe("Continue with Google", () => {
     accounts.set("ada", { sub: "g-ada", email: "ada@example.com", emailVerified: true, name: "Ada Obi" });
     const res = await continueWithGoogle("ada");
     expect(res.statusCode).toBe(303);
-    expect(res.headers.location).toMatch(/\/start$/);
+    expect(res.headers.location).toMatch(/\/start\?signedin=1$/);
     const m = await me(res);
     expect(m.person.fullName).toBe("Ada Obi");
     expect(m.person.email).toBe("ada@example.com");

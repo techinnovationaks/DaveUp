@@ -24,6 +24,7 @@ import { sql } from "kysely";
 import { consumeCode, issueCode } from "../lib/codes";
 import { churchAdminIds, notify } from "../lib/notify";
 import { sendEmailCode } from "./auth";
+import { departmentNames } from "./setup";
 
 async function loadMe(personId: string, activeChurchId: string | null): Promise<MeDto> {
   const person = await ownerDb.selectFrom("person").select(["id", "full_name", "phone", "email", "email_verified_at", "notify_email", "is_super_admin"]).where("id", "=", personId).executeTakeFirstOrThrow();
@@ -170,6 +171,8 @@ export async function churchRoutes(app: FastifyInstance) {
       .set({
         ...(body.fullName !== undefined ? { full_name: body.fullName } : {}),
         ...(body.notifyEmail !== undefined ? { notify_email: body.notifyEmail } : {}),
+        // The first time only: when they agreed.
+        ...(body.acceptTerms ? { terms_accepted_at: sql<Date>`coalesce(terms_accepted_at, now())` } : {}),
         updated_at: new Date(),
       })
       .where("id", "=", personId)
@@ -227,7 +230,7 @@ export async function churchRoutes(app: FastifyInstance) {
         try {
           church = await tx
             .insertInto("church")
-            .values({ name: body.name, city: body.city, join_code: newJoinCode(), created_by: personId })
+            .values({ name: body.name, city: body.city, contact_email: body.email, org_type: body.orgType, listed: body.listed ?? body.orgType === "church", join_code: newJoinCode(), created_by: personId })
             .returning("id")
             .executeTakeFirstOrThrow();
         } catch (err) {
@@ -249,6 +252,9 @@ export async function churchRoutes(app: FastifyInstance) {
         })
         .execute();
       await audit(tx, { churchId: church.id, actorId: personId, action: "church.registered", targetType: "church", targetId: church.id });
+      await tx.updateTable("person").set({ terms_accepted_at: sql<Date>`coalesce(terms_accepted_at, now())` }).where("id", "=", personId).execute();
+      // Receipts go to the organization's email unless an administrator changes it in Plan and billing.
+      await tx.insertInto("church_billing").values({ church_id: church.id, billing_email: body.email }).onConflict((oc) => oc.column("church_id").doNothing()).execute();
       return church.id;
     });
 
@@ -293,7 +299,7 @@ export async function churchRoutes(app: FastifyInstance) {
       .where("status", "!=", "suspended")
       .executeTakeFirst();
     if (!c) throw notFound("No organization found with that code. Check with your organization's office or administrator.");
-    return c;
+    return { ...c, departments: await departmentNames(c.id) };
   });
 
   /** Join with a church code. Membership starts pending until an admin approves (PRD 30.4). */

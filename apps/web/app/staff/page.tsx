@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import type { StaffChurchDto, StaffOverviewDto } from "@daveup/shared";
+import type { StaffChurchDto, StaffOverviewDto, StaffVisitsDto } from "@daveup/shared";
 import { fileSize } from "@/components/chat/kit";
 import { fmtDate, StaffScreen } from "@/components/staff/StaffShell";
 import { Card, ErrorText, H1, Loading } from "@/components/ui";
@@ -21,6 +21,7 @@ export default function StaffOverview() {
   const { me, ready } = useStaffGuard();
   const ov = useApi<StaffOverviewDto>(ready ? "/staff/overview" : null);
   const waiting = useApi<StaffChurchDto[]>(ready ? "/staff/churches?status=unverified" : null);
+  const visits = useApi<StaffVisitsDto>(ready ? "/staff/visits?days=7" : null);
   if (!ready) return <Loading />;
   const o = ov.data;
   return (
@@ -41,6 +42,8 @@ export default function StaffOverview() {
           <Stat label="Messages, last 7 days" value={o.messagesLast7Days} />
           <Stat label="Calls, last 7 days" value={o.callsLast7Days} />
           <Stat label="Files stored" value={fileSize(o.filesStoredBytes)} />
+          <Stat label="Visitors today" value={visits.data?.today.visitors ?? "…"} href="/staff/visits" />
+          <Stat label="Visitors, last 7 days" value={visits.data?.last7Days.visitors ?? "…"} href="/staff/visits" />
         </div>
       )}
 

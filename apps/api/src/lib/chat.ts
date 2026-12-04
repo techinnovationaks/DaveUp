@@ -58,15 +58,36 @@ export function canManageCell(member: MemberRow | null, isAdmin: boolean): boole
 }
 
 /**
- * Leads calls here: anyone in a direct chat; in a cell, its leaders, the
- * organization's administrators, and approved disciplers who are in the cell.
+ * Leads calls here. Only leaders start calls; everyone can answer or join one.
+ * In a cell: its leaders, the organization's administrators, and approved
+ * disciplers who are in the cell. In a one-to-one chat: administrators,
+ * approved disciplers and cell leaders of the organization.
  */
 export async function isCallLeader(tx: Tx, conv: ConversationRow, member: MemberRow | null, personId: string, isAdmin: boolean): Promise<boolean> {
-  if (conv.kind === "direct") return true;
+  if (conv.kind === "direct") return isAdmin || (await isOrgLeader(tx, conv.church_id, personId));
   if (canManageCell(member, isAdmin)) return true;
   if (!member) return false;
-  const d = await tx.selectFrom("discipler_status").select("id").where("person_id", "=", personId).where("church_id", "=", conv.church_id).where("status", "=", "approved").executeTakeFirst();
+  return isApprovedDiscipler(tx, conv.church_id, personId);
+}
+
+async function isApprovedDiscipler(tx: Tx, churchId: string, personId: string): Promise<boolean> {
+  const d = await tx.selectFrom("discipler_status").select("id").where("person_id", "=", personId).where("church_id", "=", churchId).where("status", "=", "approved").executeTakeFirst();
   return !!d;
+}
+
+/** An approved discipler, or the leader of any cell, in the organization. */
+async function isOrgLeader(tx: Tx, churchId: string, personId: string): Promise<boolean> {
+  if (await isApprovedDiscipler(tx, churchId, personId)) return true;
+  const cell = await tx
+    .selectFrom("conversation_member as m")
+    .innerJoin("conversation as c", "c.id", "m.conversation_id")
+    .select("m.conversation_id")
+    .where("m.person_id", "=", personId)
+    .where("m.role", "=", "leader")
+    .where("c.kind", "=", "cell")
+    .where("c.church_id", "=", churchId)
+    .executeTakeFirst();
+  return !!cell;
 }
 
 /** Who has blocked whom between two people (either direction counts for messaging). */

@@ -17,11 +17,14 @@ describe("per-leader prices", () => {
     expect(naira(5_000_00)).toBe("₦5,000");
   });
 
-  it("enforces each plan's minimum leaders, and Basic's fixed size", () => {
-    expect(BillingSelectionSchema.safeParse({ plan: "standard", interval: "month", seats: 4, memberPacks: 0 }).success).toBe(false);
-    expect(BillingSelectionSchema.safeParse({ plan: "standard", interval: "month", seats: 5, memberPacks: 0 }).success).toBe(true);
-    expect(BillingSelectionSchema.safeParse({ plan: "pro", interval: "month", seats: 24, memberPacks: 0 }).success).toBe(false);
-    expect(BillingSelectionSchema.safeParse({ plan: "basic", interval: "month", seats: 2, memberPacks: 0 }).success).toBe(false);
+  it("allows 1 to 24 leaders on Standard and 1 to 25 on Pro, and Basic's fixed size", () => {
+    const ok = (plan: string, seats: number) => BillingSelectionSchema.safeParse({ plan, interval: "month", seats, memberPacks: 0 }).success;
+    expect(ok("standard", 1)).toBe(true);
+    expect(ok("standard", 24)).toBe(true);
+    expect(ok("standard", 25)).toBe(false);
+    expect(ok("pro", 25)).toBe(true);
+    expect(ok("pro", 26)).toBe(false);
+    expect(ok("basic", 2)).toBe(false);
   });
 });
 

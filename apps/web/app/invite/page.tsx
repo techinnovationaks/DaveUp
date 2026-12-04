@@ -51,7 +51,7 @@ export default function Invite() {
     <Screen>
       <TopBar back="/home" title="Invite someone" />
       <H1 sub="They will be asked to accept. Nobody is added without agreeing.">Who would you like to disciple?</H1>
-      <input className={`${inputClass} mb-4 md:max-w-md`} placeholder="Search members by name" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+      <input className={`${inputClass} mb-4 w-full md:max-w-xl`} placeholder="Search members by name" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
       <ErrorText>{error}</ErrorText>
       {hits?.length === 0 && <p className="text-[15px] text-ink-muted">No approved members match that name.</p>}
       <div className="grid gap-3 md:grid-cols-2">

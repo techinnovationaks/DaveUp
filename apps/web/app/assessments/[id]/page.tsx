@@ -28,7 +28,8 @@ export default function AssessmentFlow({ params }: { params: Promise<{ id: strin
   const { busy, error, setError, run } = useAction();
 
   const [answers, setAnswers] = useState<Record<string, Draft>>({});
-  const [index, setIndex] = useState<number | "intro" | "review" | null>(null);
+  // Full assessments run as 12 rounds of 5 (one per area); monthly checks as 12 questions.
+  const [index, setIndex] = useState<number | "intro" | "review" | "rounds" | { roundDone: number } | null>(null);
   const [showEvidence, setShowEvidence] = useState(false);
 
   // Keyboard shortcuts on the question screen (desktop): 0 to 4, N, Enter.
@@ -54,7 +55,8 @@ export default function AssessmentFlow({ params }: { params: Promise<{ id: strin
     if (a.status === "submitted") return setIndex("review");
     if (a.answers.length === 0) return setIndex("intro");
     const next = questions.findIndex((q) => !seeded[q.id] || !isAnswerComplete(seeded[q.id]!));
-    setIndex(next === -1 ? "review" : next);
+    if (next === -1) return setIndex("review");
+    setIndex(a.kind === "check" ? next : "rounds");
   }, [a, index, questions]);
 
   keyHandler.current = null;
@@ -101,7 +103,173 @@ export default function AssessmentFlow({ params }: { params: Promise<{ id: strin
             </ul>
           </Card>
         </div>
-        <Button onClick={() => setIndex(0)}>Start the assessment</Button>
+        <Button onClick={() => setIndex(isCheck ? 0 : "rounds")}>{isCheck ? "Start the check" : "See the 12 rounds"}</Button>
+      </Screen>
+    );
+  }
+
+  const roundDoneCount = AREAS.filter((x) => questions.filter((y) => y.area === x.number).every((y) => done.has(y.id))).length;
+  const nextRound = AREAS.find((x) => questions.some((y) => y.area === x.number && !done.has(y.id)));
+
+  // The 12 rounds (N design 184).
+  if (index === "rounds") {
+    const left = 12 - roundDoneCount;
+    const startRound = (area: number) => setIndex(firstOpenIn(area));
+    return (
+      <Screen narrow>
+        <TopBar back="/assessments" title={aboutSelf ? "Your assessment" : `About ${subjectFirst}`} />
+        <h1 className="font-display text-[36px] font-extrabold leading-tight tracking-tight text-ink">12 short rounds</h1>
+        <p className="mt-1 text-[16px] text-ink-muted">Five questions each, about 2 minutes. Do one or do several. Your progress is saved after every question.</p>
+
+        <div className="mt-5 rounded-[8px] border border-surface-line bg-card p-5">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-[20px] font-extrabold text-ink">
+              {roundDoneCount} of 12 rounds done
+            </p>
+            {left > 0 && <p className="text-[14px] text-ink-muted">About {left * 2} minutes left</p>}
+          </div>
+          <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-surface-line">
+            <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${(roundDoneCount / 12) * 100}%` }} />
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+          {AREAS.map((x) => {
+            const n = questions.filter((y) => y.area === x.number && done.has(y.id)).length;
+            const complete = n === perArea;
+            const current = nextRound?.number === x.number;
+            return (
+              <button
+                key={x.number}
+                onClick={() => startRound(x.number)}
+                className={`flex min-h-[104px] flex-col items-center justify-center gap-1 rounded-[8px] border p-2 text-center transition-colors ${
+                  complete ? "border-transparent bg-ok-soft text-ok" : current ? "border-2 border-brand bg-card text-brand" : "border-surface-line bg-card text-ink-muted hover:border-brand-line"
+                }`}
+              >
+                <span className="text-[18px] font-extrabold">{complete ? "✓" : x.number}</span>
+                <span className="text-[13px] font-bold leading-tight">{x.name.length > 26 ? x.shortName : x.name}</span>
+                {n > 0 && !complete && <span className="text-[11px]">{n} of 5</span>}
+              </button>
+            );
+          })}
+        </div>
+
+        {left > 0 && (
+          <div className="mt-4 rounded-[8px] border-2 border-brand-line bg-brand-soft p-5">
+            <p className="text-[13px] font-extrabold tracking-[0.12em] text-brand">SUGGESTED PACE</p>
+            <p className="mt-1 text-[16px] text-ink">
+              Three rounds today, the rest this week.{" "}
+              {aboutSelf ? "Your relationship with your discipler starts when all 12 are done and they have finished theirs." : `Your relationship with ${subjectFirst} starts when you have both finished.`}
+            </p>
+          </div>
+        )}
+
+        <div className="mt-6">
+          {nextRound ? (
+            <Button full onClick={() => startRound(nextRound.number)}>
+              {roundDoneCount === 0 ? "Start round 1" : `Continue with round ${nextRound.number}`}
+            </Button>
+          ) : (
+            <Button full onClick={() => setIndex("review")}>
+              Review and submit
+            </Button>
+          )}
+        </div>
+      </Screen>
+    );
+  }
+
+  // A round is finished (N design 191).
+  if (typeof index === "object" && index !== null && "roundDone" in index) {
+    const area = getArea(index.roundDone);
+    const items = questions.filter((y) => y.area === area.number);
+    const scored = items.map((y) => ({ y, d: answers[y.id] })).filter((x) => x.d && !x.d.noOccasion && x.d.value !== null);
+    const best = [...scored].sort((m, n) => n.d!.value! - m.d!.value!)[0];
+    const grow = [...scored].sort((m, n) => m.d!.value! - n.d!.value!)[0];
+    const r = 52;
+    const c = 2 * Math.PI * r;
+    return (
+      <Screen narrow>
+        <TopBar back="/assessments" title={`Round ${area.number} done`} />
+        <div className="mx-auto mt-2 h-40 w-40">
+          <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90" aria-hidden>
+            <circle cx="60" cy="60" r={r} fill="none" stroke="currentColor" strokeWidth="10" className="text-surface-line" />
+            <circle cx="60" cy="60" r={r} fill="none" stroke="currentColor" strokeWidth="10" strokeLinecap="round" className="text-brand" strokeDasharray={`${(roundDoneCount / 12) * c} ${c}`} />
+          </svg>
+        </div>
+        <p className="-mt-28 mb-16 text-center">
+          <span className="block font-display text-[44px] font-extrabold leading-none text-ink">{roundDoneCount}</span>
+          <span className="text-[15px] font-semibold text-ink-muted">of 12</span>
+        </p>
+        <h1 className="text-center font-display text-[30px] font-extrabold leading-tight tracking-tight text-ink">{area.name}</h1>
+        <p className="mx-auto mt-3 w-fit rounded-[8px] bg-ok-soft px-3 py-1 text-[14px] font-bold text-ok">Round complete</p>
+
+        {best && (
+          <div className="mt-6 rounded-[8px] border border-surface-line bg-card p-5">
+            <p className="text-[13px] font-extrabold tracking-[0.12em] text-brand">WHAT STOOD OUT</p>
+            <p className="mt-2 text-[16px] text-ink">
+              Strongest here: &ldquo;{best.y.text}&rdquo;
+            </p>
+            {grow && grow.y.id !== best.y.id && grow.d!.value! < best.d!.value! && (
+              <p className="mt-2 text-[16px] text-ink">
+                A next step: pick one small way to grow in &ldquo;{grow.y.text}&rdquo; this week.
+              </p>
+            )}
+          </div>
+        )}
+        <div className="mt-4 rounded-[8px] border-2 border-brand-line bg-brand-soft p-5">
+          <p className="text-[16px] text-ink">{nextRound ? "Your full picture across the twelve areas opens when all 12 rounds are done." : "That was the last round. Review your answers and submit."}</p>
+        </div>
+
+        <div className="mt-8 space-y-3">
+          {nextRound ? (
+            <>
+              <Button full onClick={() => setIndex(firstOpenIn(nextRound.number))}>
+                Next: round {nextRound.number}, {nextRound.name}
+              </Button>
+              <Button full variant="secondary" onClick={() => router.push("/home")}>
+                Continue tomorrow
+              </Button>
+            </>
+          ) : (
+            <Button full onClick={() => setIndex("review")}>
+              Review and submit
+            </Button>
+          )}
+        </div>
+      </Screen>
+    );
+  }
+
+  if (index === "review" && a.status === "submitted" && !isCheck) {
+    return (
+      <Screen narrow>
+        <TopBar back="/assessments" title={a.cycleNumber ? "Full assessment" : "Starting point"} />
+        <div className="mx-auto mt-4 flex h-40 w-40 items-center justify-center rounded-full border-[10px] border-brand-soft">
+          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className="text-ok" aria-hidden>
+            <path d="M20 6L9 17l-5-5" />
+          </svg>
+        </div>
+        <h1 className="mt-6 text-center font-display text-[32px] font-extrabold tracking-tight text-ink">All 12 rounds done</h1>
+        <p className="mx-auto mt-2 max-w-md text-center text-[16px] text-ink-muted">
+          {aboutSelf ? "Your starting point is saved. The comparison opens when your discipler has finished their view of you too." : `Your view of ${subjectFirst} is saved. The comparison opens when ${subjectFirst} has finished too.`}
+        </p>
+        <div className="mt-6 flex items-center justify-between rounded-[8px] border border-surface-line bg-card p-5">
+          <span className="text-[16px] text-ink">
+            {done.size} of {questions.length} answered
+          </span>
+          <span className="text-[16px] font-bold text-ok">Submitted</span>
+        </div>
+        <div className="mt-8 space-y-3">
+          {a.relationshipId && (
+            <LinkButton href={`/relationships/${a.relationshipId}`} full>
+              See what happens next
+            </LinkButton>
+          )}
+          <LinkButton href="/home" variant="secondary" full>
+            Go to Home
+          </LinkButton>
+        </div>
       </Screen>
     );
   }
@@ -160,7 +328,14 @@ export default function AssessmentFlow({ params }: { params: Promise<{ id: strin
     setAnswers((prev) => ({ ...prev, [q.id]: { ...draft, ...d } }));
   };
   const canNext = isAnswerComplete(draft);
-  const goBack = () => (setShowEvidence(false), setIndex(index === 0 ? "intro" : index - 1));
+  const goBack = () => {
+    setShowEvidence(false);
+    if (!isCheck) {
+      const prev = index - 1;
+      return setIndex(prev >= 0 && questions[prev]!.area === q.area ? prev : "rounds");
+    }
+    setIndex(index === 0 ? "intro" : index - 1);
+  };
 
   const saveAndNext = () =>
     run(async () => {
@@ -169,8 +344,14 @@ export default function AssessmentFlow({ params }: { params: Promise<{ id: strin
         body: { value: draft.noOccasion ? null : draft.value, noOccasion: draft.noOccasion, evidence: draft.evidence.trim() || undefined },
       });
       setShowEvidence(false);
-      // Go to the next unanswered question after this one, then any earlier gap, then review.
       const open = (x: { id: string }) => x.id !== q.id && !done.has(x.id);
+      // Rounds: carry on inside this round; when its five are answered, show the round result.
+      if (!isCheck) {
+        const inRound = questions.findIndex((x) => x.area === q.area && open(x));
+        if (inRound !== -1) return setIndex(inRound);
+        return setIndex({ roundDone: q.area });
+      }
+      // Go to the next unanswered question after this one, then any earlier gap, then review.
       const after = questions.findIndex((x, i) => i > index && open(x));
       const anywhere = questions.findIndex(open);
       setIndex(after !== -1 ? after : anywhere !== -1 ? anywhere : "review");
@@ -228,15 +409,25 @@ export default function AssessmentFlow({ params }: { params: Promise<{ id: strin
             <button aria-label="Back" onClick={goBack} className="flex h-11 w-11 items-center justify-center rounded-full border border-surface-line bg-card">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M15 18l-6-6 6-6" /></svg>
             </button>
-            <p className="flex-1 truncate text-center text-[15px] font-semibold text-ink">{aboutSelf ? "About you" : `About ${a.subject.fullName}`}</p>
-            <p className="w-11 text-right text-[14px] text-ink-muted">{q.area}/12</p>
+            <p className="flex-1 truncate text-center text-[15px] font-semibold text-ink">{isCheck ? (aboutSelf ? "About you" : `About ${a.subject.fullName}`) : `Round ${q.area} of 12`}</p>
+            <p className="w-11 text-right text-[14px] text-ink-muted">{isCheck ? `${q.area}/12` : `${q.index} of 5`}</p>
           </div>
-          <div className="mb-6 flex gap-1 lg:hidden" aria-label={`Area ${q.area} of 12`}>
-            {AREAS.map((x) => {
-              const complete = questions.filter((y) => y.area === x.number).every((y) => done.has(y.id));
-              return <span key={x.number} className={`h-1.5 flex-1 rounded-full ${x.number === q.area ? "bg-brand" : complete ? "bg-brand/40" : "bg-surface-line"}`} />;
-            })}
-          </div>
+          {isCheck ? (
+            <div className="mb-6 flex gap-1 lg:hidden" aria-label={`Area ${q.area} of 12`}>
+              {AREAS.map((x) => {
+                const complete = questions.filter((y) => y.area === x.number).every((y) => done.has(y.id));
+                return <span key={x.number} className={`h-1.5 flex-1 rounded-full ${x.number === q.area ? "bg-brand" : complete ? "bg-brand/40" : "bg-surface-line"}`} />;
+              })}
+            </div>
+          ) : (
+            <div className="mb-6 flex gap-1.5" aria-label={`Question ${q.index} of 5 in round ${q.area}`}>
+              {questions
+                .filter((y) => y.area === q.area)
+                .map((y) => (
+                  <span key={y.id} className={`h-1.5 flex-1 rounded-full ${y.id === q.id ? "bg-ink-muted" : done.has(y.id) ? "bg-brand" : "bg-surface-line"}`} />
+                ))}
+            </div>
+          )}
 
           {/* Desktop header */}
           <div className="mb-5 hidden items-center justify-between gap-4 lg:flex">
@@ -267,22 +458,41 @@ export default function AssessmentFlow({ params }: { params: Promise<{ id: strin
             <p className="text-[19px] font-semibold leading-snug text-ink md:text-[21px]">{q.text}</p>
           </Card>
 
-          <div className="mb-3 space-y-2.5" role="radiogroup" aria-label="How often">
-            {SCALE.map((s) => {
-              const on = !draft.noOccasion && draft.value === s.value;
-              return (
-                <button
-                  key={s.value}
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => setDraft({ value: s.value, noOccasion: false })}
-                  className={`flex min-h-[56px] w-full items-center gap-4 rounded-2xl border px-4 text-left transition-colors ${on ? "border-brand bg-brand-soft ring-1 ring-brand" : "border-surface-line bg-card hover:border-ink-faint"}`}
-                >
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[15px] font-bold ${on ? "bg-brand text-on-brand" : "bg-surface text-ink"}`}>{s.value}</span>
-                  <span className="text-[17px] font-semibold text-ink">{s.label}</span>
-                </button>
-              );
-            })}
+          {/* Slide to answer (N design 187): five points on one line, 0 to 4. */}
+          <div className="mb-3 rounded-[8px] border border-surface-line bg-card px-3 pb-4 pt-6" role="radiogroup" aria-label="How often">
+            <div className="relative">
+              <div className="absolute left-[10%] right-[10%] top-[18px] h-2 rounded-full bg-surface-line" aria-hidden />
+              <div
+                className="absolute left-[10%] top-[18px] h-2 rounded-full bg-brand transition-[width]"
+                style={{ width: `${draft.noOccasion || draft.value === null ? 0 : draft.value * 20}%` }}
+                aria-hidden
+              />
+              <div className="relative grid grid-cols-5">
+                {[...SCALE].reverse().map((sc) => {
+                  const on = !draft.noOccasion && draft.value === sc.value;
+                  return (
+                    <button
+                      key={sc.value}
+                      role="radio"
+                      aria-checked={on}
+                      aria-label={`${sc.value}: ${sc.label}`}
+                      title={sc.meaning}
+                      onClick={() => setDraft({ value: sc.value, noOccasion: false })}
+                      className="group flex flex-col items-center gap-2"
+                    >
+                      <span
+                        className={`flex items-center justify-center rounded-full font-extrabold transition-all ${
+                          on ? "h-11 w-11 bg-brand text-[17px] text-on-brand shadow-[0_0_0_6px_rgba(1,253,255,.15)]" : "mt-1.5 h-8 w-8 bg-brand-soft text-[0px] group-hover:bg-brand-line"
+                        }`}
+                      >
+                        {sc.value}
+                      </span>
+                      <span className={`text-center text-[13px] font-semibold leading-tight ${on ? "text-brand" : "text-ink-muted"}`}>{sc.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <div className="mb-4 grid grid-cols-2 gap-3">

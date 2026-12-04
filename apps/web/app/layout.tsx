@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Inter } from "next/font/google";
 import { SessionProvider } from "@/lib/session";
 import { RealtimeProvider } from "@/lib/realtime";
 import { CallProvider } from "@/components/call/CallProvider";
+import { VisitTracker } from "@/components/VisitTracker";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -41,8 +42,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               "try{var d=document.documentElement;if(!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('motion-ok');setTimeout(function(){if(!d.dataset.revealReady)d.classList.remove('motion-ok')},3000)}}catch(e){}",
           }}
         />
+        {/* Light or dark before the first paint (see lib/theme.ts), so the screen never flashes the wrong colours. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var s=localStorage.getItem('daveup.theme');var t=s||'dark';var l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.classList.toggle('theme-light',l);if(s==='light'||s==='dark')document.documentElement.setAttribute('data-site-theme',s)}catch(e){}",
+          }}
+        />
       </head>
       <body className="font-sans antialiased">
+        <VisitTracker />
         <SessionProvider>
           <RealtimeProvider>
             <CallProvider>{children}</CallProvider>

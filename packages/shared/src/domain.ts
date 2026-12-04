@@ -66,19 +66,30 @@ export const ProfileUpdateSchema = z
   .object({
     fullName: z.string().trim().min(2).max(120).optional(),
     notifyEmail: z.boolean().optional(),
+    /** The sign-up checkbox: agrees to the Terms and Conditions and Privacy Policy. */
+    acceptTerms: z.literal(true).optional(),
   })
-  .refine((v) => v.fullName !== undefined || v.notifyEmail !== undefined, "Nothing to change");
+  .refine((v) => v.fullName !== undefined || v.notifyEmail !== undefined || v.acceptTerms !== undefined, "Nothing to change");
 
 export const RegisterChurchSchema = z.object({
   name: z.string().trim().min(3).max(120),
   city: z.string().trim().min(2).max(80),
-  participation: z.enum(PARTICIPATION),
+  /** The organization's contact email (for billing receipts and DaveUp). */
+  email: EmailSchema,
+  /** The registration checkbox: agrees to the Terms and Conditions and Privacy Policy for the organization. */
+  acceptTerms: z.literal(true, { errorMap: () => ({ message: "Tick the box to agree to the Terms and Conditions and Privacy Policy" }) }),
+  /** The founder usually leads and grows; they can change it later. */
+  participation: z.enum(PARTICIPATION).default("both"),
   department: z.string().trim().max(80).optional(),
+  /** Sets the default words in setup. */
+  orgType: z.enum(["church", "campus", "mentorship", "apprenticeship"]).default("church"),
+  /** Show in the public organization search. Churches are listed unless they turn it off. */
+  listed: z.boolean().optional(),
 });
 
 /** Join an organization found in the search (approval still needed). */
 export const JoinOrganizationSchema = z.object({
-  participation: z.enum(PARTICIPATION),
+  participation: z.enum(PARTICIPATION).default("both"),
   department: z.string().trim().max(80).optional(),
 });
 
@@ -88,7 +99,7 @@ export const OrganizationSearchSchema = z.object({ q: z.string().trim().min(2).m
 
 export const JoinChurchSchema = z.object({
   code: z.string().trim().toUpperCase().min(4).max(16),
-  participation: z.enum(PARTICIPATION),
+  participation: z.enum(PARTICIPATION).default("both"),
   department: z.string().trim().max(80).optional(),
 });
 

@@ -57,6 +57,42 @@ export async function ownerIfMember(tx: Tx, churchId: string): Promise<string | 
   return m ? c.created_by : null;
 }
 
+/**
+ * Create a cell with its leaders and members, announce it and tell the people
+ * added. No leader given: the organization's owner leads it (or the admin
+ * creating it, if the owner has left).
+ */
+export async function insertCell(
+  tx: Tx,
+  churchId: string,
+  actorId: string,
+  body: { name: string; description?: string | null; leaderIds: string[]; memberIds: string[] },
+): Promise<{ id: string }> {
+  await assertRoom(tx, churchId, "cells");
+  const leaderIds = body.leaderIds.length ? body.leaderIds : [(await ownerIfMember(tx, churchId)) ?? actorId];
+  const memberIds = body.memberIds.filter((id) => !leaderIds.includes(id));
+  const names = await approvedMembers(tx, [...leaderIds, ...memberIds]);
+  const cell = await tx
+    .insertInto("conversation")
+    .values({ church_id: churchId, kind: "cell", name: body.name, description: body.description || null, created_by: actorId })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  await tx
+    .insertInto("conversation_member")
+    .values([
+      ...leaderIds.map((p) => ({ conversation_id: cell.id, church_id: churchId, person_id: p, role: "leader" as const, added_by: actorId })),
+      ...memberIds.map((p) => ({ conversation_id: cell.id, church_id: churchId, person_id: p, role: "member" as const, added_by: actorId })),
+    ])
+    .execute();
+  const by = await personName(tx, actorId);
+  await systemMessage(tx, churchId, cell.id, `${by} created ${body.name}`, { action: "cell.created" });
+  await audit(tx, { churchId, actorId, action: "cell.created", targetType: "cell", targetId: cell.id, data: { name: body.name, members: names.size } });
+  const added = [...names.keys()].filter((p) => p !== actorId);
+  await notify(tx, churchId, added, "cell.added", { cellName: body.name, conversationId: cell.id, addedBy: by });
+  await publish(tx, { churchId, to: added, event: { type: "conversation", conversationId: cell.id } });
+  return cell;
+}
+
 export async function cellRoutes(app: FastifyInstance) {
   /** Church admins: every cell in the church. */
   app.get("/cells", async (req): Promise<CellAdminDto[]> => {
@@ -92,29 +128,7 @@ export async function cellRoutes(app: FastifyInstance) {
     const body = parse(CreateCellSchema, req.body);
     const churchId = ctx.membership.churchId;
     const out = await withTenant(churchId, async (tx) => {
-      await assertRoom(tx, churchId, "cells");
-      // No leader chosen: the organization's owner leads it (or the admin creating it, if the owner has left).
-      if (body.leaderIds.length === 0) body.leaderIds = [(await ownerIfMember(tx, churchId)) ?? ctx.personId];
-      const memberIds = body.memberIds.filter((id) => !body.leaderIds.includes(id));
-      const names = await approvedMembers(tx, [...body.leaderIds, ...memberIds]);
-      const cell = await tx
-        .insertInto("conversation")
-        .values({ church_id: churchId, kind: "cell", name: body.name, description: body.description || null, created_by: ctx.personId })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      await tx
-        .insertInto("conversation_member")
-        .values([
-          ...body.leaderIds.map((p) => ({ conversation_id: cell.id, church_id: churchId, person_id: p, role: "leader" as const, added_by: ctx.personId })),
-          ...memberIds.map((p) => ({ conversation_id: cell.id, church_id: churchId, person_id: p, role: "member" as const, added_by: ctx.personId })),
-        ])
-        .execute();
-      const by = await personName(tx, ctx.personId);
-      await systemMessage(tx, churchId, cell.id, `${by} created ${body.name}`, { action: "cell.created" });
-      await audit(tx, { churchId, actorId: ctx.personId, action: "cell.created", targetType: "cell", targetId: cell.id, data: { name: body.name, members: names.size } });
-      const added = [...names.keys()].filter((p) => p !== ctx.personId);
-      await notify(tx, churchId, added, "cell.added", { cellName: body.name, conversationId: cell.id, addedBy: by });
-      await publish(tx, { churchId, to: added, event: { type: "conversation", conversationId: cell.id } });
+      const cell = await insertCell(tx, churchId, ctx.personId, body);
       const { conv, member } = await loadCell(tx, cell.id, ctx.personId, true);
       return detail(tx, conv, member, ctx.personId, true);
     });

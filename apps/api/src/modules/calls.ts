@@ -104,7 +104,7 @@ export async function callRoutes(app: FastifyInstance) {
       if (existing) return joinCall(tx, existing, ctx.personId, role);
       requireWritable(conv);
       await requireNotBlocked(tx, conv, ctx.personId);
-      if (!role.leader) throw forbidden("Only the cell's leaders, disciplers and administrators can start a group call. You can join one once it starts.");
+      if (!role.leader) throw forbidden(conv.kind === "cell" ? "Only the cell's leaders, disciplers and administrators can start a group call. You can join one once it starts." : "Only leaders can start calls. You can answer when a leader calls you.");
       const callId = crypto.randomUUID();
       const call = await tx
         .insertInto("call_session")

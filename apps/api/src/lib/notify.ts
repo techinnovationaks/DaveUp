@@ -86,7 +86,7 @@ export function contentFor(kind: string, d: Record<string, any>, recipientName: 
     case "member.approved":
       return { subject: `You're in: ${d.churchName}`, title: `Welcome to ${d.churchName}`, lines: [hi, "Your organization has approved you on DaveUp. You can now choose a discipler and take the 12-area assessment."], cta: { label: "Open DaveUp", path: "/home" } };
     case "admin.member_waiting":
-      return { subject: `${d.name} asked to join`, title: "A new member is waiting", lines: [hi, `${d.name} asked to join your church on DaveUp.`], cta: { label: "Review approvals", path: "/admin/approvals" } };
+      return { subject: `${d.name} asked to join`, title: "A new member is waiting", lines: [hi, `${d.name} asked to join your organization on DaveUp.`], cta: { label: "Review approvals", path: "/admin/approvals" } };
     case "admin.discipler_request":
       return { subject: `${d.name} asked to become a discipler`, title: "A discipler request is waiting", lines: [hi, `${d.name} asked for discipler status.`], cta: { label: "Review approvals", path: "/admin/approvals" } };
     case "discipler.approved":

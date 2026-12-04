@@ -53,7 +53,7 @@ export default function ChooseDiscipler() {
       <TopBar back="/home" title="Choose a discipler" />
       <H1 sub="These people are approved by your organization to disciple others.">Who would you like to walk with?</H1>
       <ErrorText>{list.error?.message}</ErrorText>
-      {(list.data?.length ?? 0) > 3 && <input className={`${inputClass} mb-4 md:max-w-md`} placeholder="Search by name or department" value={q} onChange={(e) => setQ(e.target.value)} />}
+      {(list.data?.length ?? 0) > 3 && <input className={`${inputClass} mb-4 w-full md:max-w-xl`} placeholder="Search by name or department" value={q} onChange={(e) => setQ(e.target.value)} />}
       {list.data?.length === 0 && (
         <Card>
           <p className="text-[16px] text-ink">There are no approved disciplers in your organization yet.</p>

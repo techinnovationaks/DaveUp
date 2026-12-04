@@ -20,7 +20,7 @@ async function person(name: string): Promise<P> {
   return { id, token };
 }
 
-const req = (p: P | null, method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: unknown) =>
+const req = (p: P | null, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: unknown) =>
   app.inject({ method, url, payload: payload as any, headers: p ? { authorization: `Bearer ${p.token}` } : {} }).then((r) => ({ status: r.statusCode, body: r.body ? r.json() : null }));
 
 async function approveAll(admin: P) {
@@ -39,9 +39,9 @@ beforeAll(async () => {
   ada = await person("Ada Obi");
   ben = await person("Ben Eze");
   cy = await person("Cy Udo");
-  const g = await req(ada, "POST", "/churches", { name: "Grace Chapel", city: "Uyo", participation: "both" });
+  const g = await req(ada, "POST", "/churches", { email: "org@daveup.test", acceptTerms: true, name: "Grace Chapel", city: "Uyo", participation: "both" });
   grace = { id: g.body.church.id, code: g.body.church.joinCode };
-  const h = await req(ben, "POST", "/churches", { name: "Hope House", city: "Lagos", participation: "both" });
+  const h = await req(ben, "POST", "/churches", { email: "org@daveup.test", acceptTerms: true, name: "Hope House", city: "Lagos", participation: "both" });
   hope = { id: h.body.church.id, code: h.body.church.joinCode };
 });
 
@@ -141,5 +141,60 @@ describe("blocking", () => {
     await req(cy, "DELETE", `/blocks/${ada.id}`);
     expect((await req(ada, "POST", `/conversations/${dm}/messages`, { body: "hello again" })).status).toBe(201);
     expect((await req(cy, "POST", "/blocks", { personId: cy.id })).status).toBe(400);
+  });
+});
+
+describe("terms", () => {
+  it("records when someone agrees, and refuses an organization without agreeing", async () => {
+    const p = await person("Tee Terms");
+    expect((await req(p, "POST", "/churches", { name: "No Terms Org", city: "Uyo", email: "o@x.test" })).status).toBe(400);
+    expect((await req(p, "PATCH", "/me", { acceptTerms: true })).status).toBe(200);
+    const first = await ownerDb.selectFrom("person").select("terms_accepted_at").where("id", "=", p.id).executeTakeFirstOrThrow();
+    expect(first.terms_accepted_at).not.toBeNull();
+    await req(p, "PATCH", "/me", { acceptTerms: true });
+    const again = await ownerDb.selectFrom("person").select("terms_accepted_at").where("id", "=", p.id).executeTakeFirstOrThrow();
+    expect(again.terms_accepted_at!.getTime()).toBe(first.terms_accepted_at!.getTime());
+    expect((await req(p, "POST", "/churches", { name: "Terms Org", city: "Uyo", email: "o@x.test", acceptTerms: true })).status).toBe(201);
+  });
+});
+
+
+describe("organization setup", () => {
+  it("works out the checklist from what is really there", async () => {
+    const owner = await person("Sam Setup");
+    const created = await req(owner, "POST", "/churches", { name: "Setup Campus", city: "Uyo", email: "s@x.test", acceptTerms: true, orgType: "campus" });
+    expect(created.status).toBe(201);
+    const code = created.body.church.joinCode;
+    let s = (await req(owner, "GET", "/admin/setup")).body;
+    expect(s.orgType).toBe("campus");
+    expect(s.steps.filter((x: any) => x.done).map((x: any) => x.key)).toEqual(["profile", "plan"]);
+    // Not a church: hidden from search unless chosen.
+    expect((await req(owner, "GET", "/organizations/search?q=setup")).body).toEqual([]);
+
+    const add = await req(owner, "POST", "/admin/setup/structure", { departments: ["Media", "Choir", "media"], cells: ["Uyo Central", "Aka Road"] });
+    expect(add.body).toEqual({ departmentsAdded: 2, cellsAdded: 2, skipped: 1 });
+    expect((await req(owner, "POST", "/admin/setup/structure", { cells: ["uyo central"] })).body).toEqual({ departmentsAdded: 0, cellsAdded: 0, skipped: 1 });
+    expect((await req(owner, "POST", "/admin/departments", { name: "CHOIR" })).status).toBe(409);
+    const cells = (await req(owner, "GET", "/cells")).body;
+    expect(cells.map((c: any) => [c.name, c.leaders.map((l: any) => l.personId)])).toEqual([
+      ["Aka Road", [owner.id]],
+      ["Uyo Central", [owner.id]],
+    ]);
+
+    // People joining with the code see the departments.
+    const joiner = await person("Jo Joiner");
+    expect((await req(joiner, "GET", `/churches/lookup?code=${code}`)).body.departments).toEqual(["Choir", "Media"]);
+    await req(joiner, "POST", "/churches/join", { code, department: "Media" });
+    await approveAll(owner);
+
+    s = (await req(owner, "GET", "/admin/setup")).body;
+    expect(s.departments).toEqual([expect.objectContaining({ name: "Choir", members: 0 }), expect.objectContaining({ name: "Media", members: 1 })]);
+    expect(s.steps.filter((x: any) => x.done).map((x: any) => x.key)).toEqual(["profile", "plan", "structure", "invite"]);
+
+    expect((await req(owner, "PUT", "/admin/organization", { name: "Setup Fellowship", city: "Uyo", email: "s@x.test", orgType: "church" })).status).toBe(200);
+    expect((await req(owner, "GET", "/admin/setup")).body).toMatchObject({ name: "Setup Fellowship", orgType: "church" });
+    expect((await req(joiner, "GET", "/admin/setup")).status).toBe(403);
+    const dept = s.departments[0].id;
+    expect((await req(owner, "DELETE", `/admin/departments/${dept}`)).status).toBe(200);
   });
 });

@@ -10,6 +10,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import {
   ChurchStatusSchema,
+  OrgRenameSchema,
   SuperAdminSchema,
   type StaffAuditDto,
   type StaffChurchDetailDto,
@@ -172,6 +173,21 @@ export async function staffRoutes(app: FastifyInstance) {
       if (status === "suspended") await notify(tx, id, admins, "church.suspended", { churchName: c.name });
       else if (c.status === "suspended") await notify(tx, id, admins, "church.reinstated", { churchName: c.name });
       else if (status === "verified") await notify(tx, id, admins, "church.verified", { churchName: c.name });
+    });
+    return (await churchRows({ id }))[0]!;
+  });
+
+  /** Rename an organization. */
+  app.put("/staff/churches/:id/name", async (req): Promise<StaffChurchDto> => {
+    const auth = await requireSuperAdmin(req);
+    const { id } = parse(IdParam, req.params);
+    const { name } = parse(OrgRenameSchema, req.body);
+    await ownerDb.transaction().execute(async (tx) => {
+      const c = await tx.selectFrom("church").select("name").where("id", "=", id).forUpdate().executeTakeFirst();
+      if (!c) throw notFound("Organization not found");
+      if (c.name === name) return;
+      await tx.updateTable("church").set({ name }).where("id", "=", id).execute();
+      await audit(tx, { churchId: id, actorId: auth.personId, action: "staff.church_renamed", targetType: "church", targetId: id, data: { from: c.name, to: name } });
     });
     return (await churchRows({ id }))[0]!;
   });
