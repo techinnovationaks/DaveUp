@@ -37,6 +37,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test -w @daveup/shared
+      - run: npm test -w @daveup/mobile
 
   web:
     name: Web build
@@ -47,6 +48,18 @@ jobs:
       - *node
       - *install
       - run: npm run build -w @daveup/web
+
+  mobile:
+    name: Mobile bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - *checkout
+      - *node
+      - *install
+      - run: npm run bundle -w @daveup/mobile
 
   api:
     name: API tests (${{ matrix.part }} of 4)

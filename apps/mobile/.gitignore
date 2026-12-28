@@ -1,0 +1,11 @@
+.expo/
+expo-env.d.ts
+# Made by Expo when building; not edited by hand
+/ios
+/android
+# Signing keys
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision

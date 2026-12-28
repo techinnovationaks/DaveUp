@@ -11,7 +11,8 @@
     "db:migrate": "npm run migrate -w @daveup/api",
     "dev:api": "npm run dev -w @daveup/api",
     "dev:web": "npm run dev -w @daveup/web",
-    "test": "npm test -w @daveup/shared && npm test -w @daveup/api",
+    "dev:mobile": "npm run dev -w @daveup/mobile",
+    "test": "npm test -w @daveup/shared && npm test -w @daveup/mobile && npm test -w @daveup/api",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "overrides": {

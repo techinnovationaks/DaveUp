@@ -78,6 +78,8 @@ type Data = {
   "church.suspended": { churchName: string };
   "church.reinstated": { churchName: string };
   "billing.paid": { churchName: string; planName: string; amount: string; interval: "month" | "year"; periodEnd: string; reference: string; renewal: boolean };
+  /** To someone who asked to join in the mobile app, where the stores do not allow paying. */
+  "billing.access_due": { churchName: string; amount: string };
   /** To the person who paid to join. */
   "billing.access_receipt": { churchName: string; amount: string; reference: string };
   "billing.access_declined": { churchName: string; amount: string };
@@ -349,6 +351,13 @@ export function contentFor(kind: string, d: Record<string, any>, recipientName: 
         title: "Your organization's access is restored",
         lines: [hi, `Access for ${d.churchName} is restored. Members can use DaveUp again.`],
         cta: { label: "Open DaveUp", path: "/admin" },
+      };
+    case "billing.access_due":
+      return {
+        subject: `Finish joining ${d.churchName}`,
+        title: `One more step to join ${d.churchName}`,
+        lines: [hi, `${d.churchName} charges ${d.amount} to join, paid once. An administrator reviews your request after that.`, `Sign in with this email address to see the refund terms and pay. If you belong to more than one organization, switch to ${d.churchName} first.`],
+        cta: { label: "Finish joining", path: "/pending" },
       };
     case "billing.access_receipt":
       return {

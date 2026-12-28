@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "DaveUp",
+    "slug": "daveup",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "daveup",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#07090F",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "bundleIdentifier": "app.daveup",
+      "config": { "usesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "app.daveup",
+      "adaptiveIcon": {
+        "backgroundColor": "#123585",
+        "foregroundImage": "./assets/android-foreground.png",
+        "monochromeImage": "./assets/android-foreground.png"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      ["expo-splash-screen", { "backgroundColor": "#07090F", "image": "./assets/mark.png", "imageWidth": 96 }]
+    ],
+    "experiments": { "autolinkingModuleResolution": true }
+  }
+}

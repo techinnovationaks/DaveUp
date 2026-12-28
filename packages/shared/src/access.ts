@@ -158,6 +158,8 @@ export interface AccessStatusDto {
   refundTerms: string;
   /** Where the receipt goes, when their account has an email. */
   email: string | null;
+  /** When the link to pay was last emailed to them, which the mobile app asks for. */
+  emailedAt: string | null;
 }
 
 export interface AccessPayDto {
