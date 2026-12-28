@@ -27,6 +27,7 @@ Churches register on DaveUp and approve their own members and disciplers. Each c
 - [Key product rules](#key-product-rules)
 - [API overview](#api-overview)
 - [Web app](#web-app)
+- [Mobile app](#mobile-app)
 - [Not built yet](#not-built-yet)
 - [Conventions](#conventions)
 - [Troubleshooting](#troubleshooting)
@@ -43,7 +44,7 @@ Churches register on DaveUp and approve their own members and disciplers. Each c
 | Web | Next.js 15 (App Router), React 19, Tailwind CSS 3 |
 | Shared | `@daveup/shared`: question bank, scoring, cycle rules, request schemas and response types used by API, web and the future mobile app |
 | Tests | Vitest (unit tests, plus API integration tests against a real Postgres) |
-| Mobile (planned) | React Native / Expo, reusing `@daveup/shared` |
+| Mobile | React Native / Expo for iOS and Android, reusing `@daveup/shared` (sign-in and joining so far, see [Mobile app](#mobile-app)) |
 
 ## Repository layout
 
@@ -65,10 +66,14 @@ daveup/
 │  │  │  └─ modules/            auth, church, disciplers (incl. admin), relationships,
 │  │  │                         assessments, cycles, plans, meetings
 │  │  └─ test/                  Integration tests (core-flow.test.ts)
-│  └─ web/                      Next.js web app (member app and Church console)
-│     ├─ app/                   Routes (see Web app below)
-│     ├─ components/            UI kit, app shell, console shell, relationship panels
-│     └─ lib/                   API client, session and guards, labels and formatting
+│  ├─ web/                      Next.js web app (member app and Church console)
+│  │  ├─ app/                   Routes (see Web app below)
+│  │  ├─ components/            UI kit, app shell, console shell, relationship panels
+│  │  └─ lib/                   API client, session and guards, labels and formatting
+│  └─ mobile/                   Expo app for iOS and Android
+│     ├─ src/app/               Screens (Expo Router)
+│     ├─ src/components/        UI kit and sign-in flow
+│     └─ src/lib/               API client, session, theme
 ├─ packages/
 │  └─ shared/                   Domain rules shared by every client
 │     └─ src/                   areas, questions, scoring, cycle, plans, domain, api-types
@@ -298,7 +303,7 @@ Then point the API's `OWNER_DATABASE_URL` and `APP_DATABASE_URL` at the new data
 ## Testing
 
 ```sh
-npm test            # shared unit tests, then API integration tests
+npm test            # shared and mobile unit tests, then API integration tests
 npm run typecheck   # all workspaces
 ```
 
@@ -317,8 +322,9 @@ GitHub runs `.github/workflows/checks.yml` on every pull request and on `main`. 
 
 | Check | What it does |
 |---|---|
-| Types and shared tests | `npm run typecheck` and the shared unit tests |
+| Types and shared tests | `npm run typecheck`, and the shared and mobile unit tests |
 | Web build | A production build of the web app |
+| Mobile bundle | Bundles the mobile app for iOS and Android |
 | API tests (1 to 4 of 4) | The API tests, in four parts at the same time |
 | Migrations only added | Fails if a migration already on `main` was edited, renamed or deleted, or if two share a number (`infra/check-migrations.sh`) |
 | Backup and restore | Builds the backup image, backs up a real database and restores it (`infra/backup/try.sh`) |
@@ -757,7 +763,7 @@ All routes return JSON. Errors look like `{ "error": { "code": "...", "message":
 | Calendar | `GET /calendar?from=&to=` |
 | Leader insight | `GET /insight` |
 | Storage | `GET /admin/storage` |
-| Paid access | `GET/PUT /admin/access`, `GET /admin/access/banks`, `POST /admin/access/payout/check`, `PUT /admin/access/payout`, `GET /admin/access/sales[.csv]`, `POST /admin/access/sales/:id/refunded`, `POST /admin/members/:id/waive-fee`, `GET /access/status`, `POST /access/{pay,verify}`, `GET /me/receipts` |
+| Paid access | `GET/PUT /admin/access`, `GET /admin/access/banks`, `POST /admin/access/payout/check`, `PUT /admin/access/payout`, `GET /admin/access/sales[.csv]`, `POST /admin/access/sales/:id/refunded`, `POST /admin/members/:id/waive-fee`, `GET /access/status`, `POST /access/{pay,verify,email}`, `GET /me/receipts` |
 | Cells | `GET/POST /cells` (admins), `PATCH /cells/:id`, `POST /cells/:id/{archive,unarchive}`, `POST /cells/:id/members`, `PATCH/DELETE /cells/:id/members/:personId` |
 | Files | `POST /conversations/:id/files` (upload ticket), `PUT /files/:id/content` (local storage only), `POST /files/:id/complete`, `GET /files/:id/download?inline=1`, `GET /conversations/:id/files`, `GET /files/recent` |
 | Calls | `POST /conversations/:id/calls` (start or join), `GET /conversations/:id/call`, `POST /calls/:id/{join,mute,leave,decline,lock,admit}`, `GET /calls/:id/door`, `GET/POST /calls/:id/breakouts`, `POST /calls/:id/breakouts/{enter,move,close}` |
@@ -797,6 +803,23 @@ Breakpoints follow the desktop design guide:
 - below 768px: phone layout with a bottom tab bar
 - 1280px and up: a right-hand context column on some screens
 
+## Mobile app
+
+`apps/mobile` is one Expo app for iOS and Android. So far it has a welcome screen, sign up and sign in by email code, two-factor sign-in, a name step, joining an organization (by search, code or pasted invitation link), waiting for approval, switching between organizations, the 12-area assessment (baseline, about a disciple, and monthly checks) and sign out.
+
+```sh
+npm run dev:api       # the API must be running
+npm run dev:mobile    # then scan the QR code with Expo Go
+```
+
+The phone and the computer need to be on the same network. In development the app calls port 4000 on that computer, never the live site; set `EXPO_PUBLIC_API_URL` to use another address (`apps/mobile/.env.example`). Release builds call `https://daveup.app/api`.
+
+- **Sign-in:** the session token is sent as a bearer token and kept in the Keychain (iOS) or Keystore (Android). The first-step token of a two-factor sign-in is never stored.
+- **Refreshing:** the person is loaded again each time the app comes to the front, so an approval or a purchase made on the web shows up.
+- **No payments in the app:** members pay on the website with Paystack. App screens must not show prices, buy buttons or links to pay, because the App Store and Google Play restrict sending people to other payment methods. Where an organization charges to join, the app says there is one more step and calls `POST /access/email`, which emails the person a link to `/pending`; it can be sent again after 5 minutes.
+- **React versions:** Expo sets the app's React version, which can differ from the web app's. `autolinkingModuleResolution` in `app.json` keeps one copy in the bundle, although `expo-doctor` still reports two in the repository.
+- **Store builds:** `eas.json` has the build profiles. They need an Expo account (`eas init`) and the store accounts. The app ID is `app.daveup` on both; it cannot change once published.
+
 ## Homepage
 
 The public homepage (`apps/web/app/page.tsx`) is the `DaveUpN.html` design (December 2026), ported as it is:
@@ -817,7 +840,7 @@ Checked against the code in December 2026.
 - **Church console:** departments as structures in the console (today a department is a Space).
 - **Other member features:** family circle, stories and Storehouse. (Journal sermon notes, Academy courses, the Bible reader and Support are built.)
 - **DaveUp staff console:** disputes, billing operations beyond changing an organization's plan, sponsored items, music playlists, and a "view as another role" switch. Announcements can't target a country yet (organizations have no country field), and approvers aren't emailed when one is waiting.
-- **Mobile app:** Expo.
+- **Mobile app:** setting up an organization, opening invitation links in the app, the rest for members (choosing a discipler, comparing results, plans, meetings, journal, messages, calls), push notifications, Google and Apple sign-in, account deletion, light mode.
 - **Infrastructure:** monitoring, and backups of shared files (the database is [backed up](#backups)).
 
 ## Conventions

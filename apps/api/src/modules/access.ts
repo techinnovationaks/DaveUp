@@ -243,11 +243,15 @@ export async function checkPendingAccess(now = new Date()): Promise<void> {
 }
 
 /** What the person still owes for the request they are waiting on. */
+/** The link to pay can be emailed again after this long. */
+const EMAIL_AGAIN_MS = 5 * 60_000;
+
 async function statusFor(personId: string, churchId: string): Promise<AccessStatusDto> {
-  const [m, church, person] = await Promise.all([
+  const [m, church, person, emailed] = await Promise.all([
     ownerDb.selectFrom("membership").select("access_fee_kobo").where("church_id", "=", churchId).where("person_id", "=", personId).where("status", "=", "pending").executeTakeFirst(),
     ownerDb.selectFrom("church").select("name").where("id", "=", churchId).executeTakeFirstOrThrow(),
     ownerDb.selectFrom("person").select("email").where("id", "=", personId).executeTakeFirstOrThrow(),
+    ownerDb.selectFrom("notification").select("created_at").where("person_id", "=", personId).where("church_id", "=", churchId).where("kind", "=", "billing.access_due").orderBy("created_at", "desc").limit(1).executeTakeFirst(),
   ]);
   const paid = (await paidPeople(churchId, [personId])).has(personId);
   const fee = (await activeFees([churchId])).get(churchId);
@@ -258,6 +262,7 @@ async function statusFor(personId: string, churchId: string): Promise<AccessStat
     amountKobo: due ? m!.access_fee_kobo : null,
     refundTerms: fee?.refundTerms ?? "",
     email: person.email,
+    emailedAt: due ? (emailed?.created_at.toISOString() ?? null) : null,
   };
 }
 
@@ -512,6 +517,28 @@ export async function accessRoutes(app: FastifyInstance) {
     const { personId, activeChurchId, personal } = requireAuth(req);
     const m = await currentMembership(personId, activeChurchId, personal);
     if (!m || m.status !== "pending") throw notFound("You are not waiting to join an organization");
+    return statusFor(personId, m.churchId);
+  });
+
+  /**
+   * Email the link to pay. For the mobile app: the App Store and Google Play do
+   * not let it take this payment, or link to it, so it is finished on the web.
+   */
+  app.post("/access/email", async (req): Promise<AccessStatusDto> => {
+    const { personId, activeChurchId, personal } = requireAuth(req);
+    const m = await currentMembership(personId, activeChurchId, personal);
+    if (!m || m.status !== "pending" || m.churchStatus === "suspended") throw notFound("You are not waiting to join an organization");
+    const s = await statusFor(personId, m.churchId);
+    if (s.state !== "due") return s;
+    const person = await ownerDb.selectFrom("person").select("email_verified_at").where("id", "=", personId).executeTakeFirstOrThrow();
+    if (!s.email || !person.email_verified_at) throw badRequest("EMAIL_NEEDED", "Add an email address to your account first");
+    await ownerDb.transaction().execute(async (tx) => {
+      // One at a time for each person, so a double tap sends one email.
+      await sql`select pg_advisory_xact_lock(hashtext(${"access-email:" + personId}))`.execute(tx);
+      const recent = await tx.selectFrom("notification").select("id").where("person_id", "=", personId).where("church_id", "=", m.churchId).where("kind", "=", "billing.access_due").where("created_at", ">", new Date(Date.now() - EMAIL_AGAIN_MS)).executeTakeFirst();
+      if (recent) throw tooMany("We emailed you a few minutes ago. Check your spam folder, or try again shortly.");
+      await notify(tx, m.churchId, [personId], "billing.access_due", { churchName: s.churchName, amount: naira(s.amountKobo!) });
+    });
     return statusFor(personId, m.churchId);
   });
 

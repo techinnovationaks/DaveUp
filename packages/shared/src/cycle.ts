@@ -114,6 +114,20 @@ export function dueState(dueOn: Date, now: Date = new Date()): DueState {
 
 // ---- Progress in words (PRD 7.5, 8.5) ----
 
+/** Plain words for a check's due state. Never alarming: nothing is locked. */
+export function dueText(due: DueState): string {
+  switch (due.state) {
+    case "upcoming":
+      return due.daysUntil === 1 ? "Due tomorrow" : `Due in ${due.daysUntil} days`;
+    case "due_today":
+      return "Due today";
+    case "late":
+      return `${due.daysLate} ${due.daysLate === 1 ? "day" : "days"} late, ${due.graceLeft} ${due.graceLeft === 1 ? "day" : "days"} of grace left`;
+    case "overdue":
+      return `${due.daysLate} days late. Your discipleship stays active.`;
+  }
+}
+
 /** One area's view in a cycle: the average of the two perspectives that exist. */
 export interface AreaPoint {
   area: number;

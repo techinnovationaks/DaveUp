@@ -1,4 +1,4 @@
-import type { BaselineStateDto, DueState, RelationshipDto } from "@daveup/shared";
+import type { BaselineStateDto, RelationshipDto } from "@daveup/shared";
 
 export const baselineLabel: Record<BaselineStateDto["disciple"], string> = {
   not_started: "Not started",
@@ -55,19 +55,7 @@ export function fmtDay(isoDate: string, withYear = false): string {
 }
 
 
-/** Plain words for a check's due state. Never alarming: nothing is locked. */
-export function dueText(due: DueState): string {
-  switch (due.state) {
-    case "upcoming":
-      return due.daysUntil === 1 ? "Due tomorrow" : `Due in ${due.daysUntil} days`;
-    case "due_today":
-      return "Due today";
-    case "late":
-      return `${due.daysLate} ${due.daysLate === 1 ? "day" : "days"} late, ${due.graceLeft} ${due.graceLeft === 1 ? "day" : "days"} of grace left`;
-    case "overdue":
-      return `${due.daysLate} days late. Your discipleship stays active.`;
-  }
-}
+export { dueText } from "@daveup/shared";
 
 /** Plain words for admin history entries. Unknown actions fall back to the code. */
 const HISTORY: Record<string, string> = {

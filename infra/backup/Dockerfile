@@ -8,6 +8,7 @@ COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY apps/mobile/package.json apps/mobile/
 RUN npm ci --omit=dev --workspace=@daveup/api --no-audit --no-fund
 COPY tsconfig.base.json ./
 COPY apps/api/tsconfig.json apps/api/

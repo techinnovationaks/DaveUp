@@ -235,6 +235,27 @@ describe("joining", () => {
     expect((await call(p.token, "GET", "/organizations/search?q=Harvest")).body[0].accessFee).toEqual(fee);
   });
 
+  it("emails the link to pay, for the mobile app", async () => {
+    const p = await signIn("Mo Bile");
+    expect((await call(p.token, "POST", "/access/email")).status).toBe(404);
+    await join(p, o);
+    expect((await call(p.token, "POST", "/access/email")).body.error.code).toBe("EMAIL_NEEDED");
+    await ownerDb.updateTable("person").set({ email: "mo@home.example", email_verified_at: new Date(), notify_email: false }).where("id", "=", p.personId).execute();
+    expect((await status(p)).emailedAt).toBeNull();
+    // A double tap sends one.
+    const both = await Promise.all([call(p.token, "POST", "/access/email"), call(p.token, "POST", "/access/email")]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 429]);
+    expect((await status(p)).emailedAt).not.toBeNull();
+    const sent = (await deliveredTo("Finish joining Harvest House")).filter((e) => e.to === "mo@home.example");
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(sent)).toContain("/pending");
+    expect(JSON.stringify(sent)).toContain("₦5,000");
+    // Nothing is sent once nothing is due.
+    await settings(o, { enabled: false });
+    expect((await call(p.token, "POST", "/access/email")).body).toMatchObject({ state: "none", emailedAt: null });
+    await settings(o);
+  });
+
   it("asks for the fee, pays the organization's own account, and still needs approval", async () => {
     const p = await signIn("Ada Payer");
     await join(p, o);
