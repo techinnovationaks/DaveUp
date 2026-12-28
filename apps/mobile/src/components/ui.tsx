@@ -43,7 +43,7 @@ export function Field({ label, code = false, ...input }: { label: string; code?:
   return (
     <View style={s.field}>
       <Text style={s.label}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholderTextColor={color.muted} selectionColor={color.brandText} style={[s.input, code && s.code]} {...input} />
+      <TextInput accessibilityLabel={label} placeholderTextColor={color.muted} selectionColor={color.brandText} style={[s.input, code && s.code, input.multiline && s.multiline]} {...input} />
     </View>
   );
 }
@@ -101,6 +101,31 @@ export function Segmented<T extends string>({ value, onChange, options }: { valu
   );
 }
 
+/** A tappable line: a title, what it is, and what tapping does. */
+export function Row({ title, sub, action, onPress, disabled = false }: { title: string; sub?: string; action: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={[title, sub, action].filter(Boolean).join(", ")} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [s.row, pressed && s.pressed]}>
+      <View style={s.fill}>
+        <Text style={s.rowTitle}>{title}</Text>
+        {sub ? <Text style={s.rowSub}>{sub}</Text> : null}
+      </View>
+      <Text style={s.rowAction}>{action}</Text>
+    </Pressable>
+  );
+}
+
+export function Label({ children }: { children: string }) {
+  return <Text style={s.section} accessibilityRole="header">{children}</Text>;
+}
+
+export function ProgressBar({ value, label }: { value: number; label: string }) {
+  return (
+    <View style={s.track} accessible accessibilityRole="progressbar" accessibilityLabel={label}>
+      <View style={[s.bar, { width: `${Math.round(value * 100)}%` }]} />
+    </View>
+  );
+}
+
 export function ErrorText({ children }: { children?: string | null }) {
   if (!children) return null;
   return (
@@ -131,6 +156,7 @@ const s = StyleSheet.create({
   field: { marginBottom: 18, gap: 8 },
   label: { color: color.ink, fontSize: 14, fontWeight: "600" },
   input: { minHeight: 52, borderRadius: radius.control, borderWidth: 1, borderColor: color.line, backgroundColor: color.card, color: color.ink, fontSize: 17, paddingHorizontal: 16 },
+  multiline: { minHeight: 96, paddingTop: 14, paddingBottom: 14, textAlignVertical: "top" },
   code: { textAlign: "center", fontSize: 24, letterSpacing: 6 },
   button: { minHeight: 52, borderRadius: radius.control, alignItems: "center", justifyContent: "center", paddingHorizontal: 20, marginTop: 8 },
   primary: { backgroundColor: color.brand },
@@ -150,6 +176,13 @@ const s = StyleSheet.create({
   segment: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   segmentOn: { backgroundColor: color.brand },
   segmentText: { color: color.muted, fontSize: 15, fontWeight: "600" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingVertical: 12, paddingHorizontal: 16, marginBottom: 10, borderRadius: radius.control, borderWidth: 1, borderColor: color.line, backgroundColor: color.card },
+  rowTitle: { color: color.ink, fontSize: 16, fontWeight: "700" },
+  rowSub: { color: color.muted, fontSize: 14, marginTop: 2 },
+  rowAction: { color: color.brandText, fontSize: 14, fontWeight: "600" },
+  section: { color: color.muted, fontSize: 14, fontWeight: "700", marginTop: 12, marginBottom: 10 },
+  track: { height: 8, borderRadius: 4, backgroundColor: color.line, overflow: "hidden", marginVertical: 6 },
+  bar: { height: 8, borderRadius: 4, backgroundColor: color.accent },
   error: { backgroundColor: color.dangerSoft, borderRadius: 12, padding: 14, marginBottom: 10 },
   errorText: { color: color.danger, fontSize: 15, lineHeight: 21 },
   card: { backgroundColor: color.card, borderColor: color.line, borderWidth: 1, borderRadius: radius.card, padding: 20, gap: 6, marginBottom: 20 },

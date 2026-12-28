@@ -805,7 +805,7 @@ Breakpoints follow the desktop design guide:
 
 ## Mobile app
 
-`apps/mobile` is one Expo app for iOS and Android. So far it has a welcome screen, sign up and sign in by email code, two-factor sign-in, a name step, joining an organization (by search, code or pasted invitation link), waiting for approval, switching between organizations and sign out.
+`apps/mobile` is one Expo app for iOS and Android. So far it has a welcome screen, sign up and sign in by email code, two-factor sign-in, a name step, joining an organization (by search, code or pasted invitation link), waiting for approval, switching between organizations, the 12-area assessment (baseline, about a disciple, and monthly checks) and sign out.
 
 ```sh
 npm run dev:api       # the API must be running
@@ -840,7 +840,7 @@ Checked against the code in December 2026.
 - **Church console:** departments as structures in the console (today a department is a Space).
 - **Other member features:** family circle, stories and Storehouse. (Journal sermon notes, Academy courses, the Bible reader and Support are built.)
 - **DaveUp staff console:** disputes, billing operations beyond changing an organization's plan, sponsored items, music playlists, and a "view as another role" switch. Announcements can't target a country yet (organizations have no country field), and approvers aren't emailed when one is waiting.
-- **Mobile app:** setting up an organization, opening invitation links in the app, everything for members (assessments, plans, meetings, journal, messages, calls), push notifications, Google and Apple sign-in, account deletion, light mode.
+- **Mobile app:** setting up an organization, opening invitation links in the app, the rest for members (choosing a discipler, comparing results, plans, meetings, journal, messages, calls), push notifications, Google and Apple sign-in, account deletion, light mode.
 - **Infrastructure:** monitoring, and backups of shared files (the database is [backed up](#backups)).
 
 ## Conventions

@@ -1,11 +1,9 @@
 import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { MeDto } from "@daveup/shared";
-import { Body, Button, Card, CardTitle, ErrorText, Heading, Screen } from "@/components/ui";
+import { Body, Button, Card, CardTitle, ErrorText, Heading, Label, Row, Screen } from "@/components/ui";
 import { Waiting } from "@/components/Waiting";
 import { api, useAction, useMe, useSession } from "@/lib/session";
 import { standingOf } from "@/lib/standing";
-import { color, radius } from "@/lib/theme";
 
 // Nothing here may mention a price or paying: the stores do not allow an app to
 // send people to pay elsewhere. See "Mobile app" in the README.
@@ -30,26 +28,21 @@ export default function Home() {
           <CardTitle>{org?.churchName ?? (standing === "personal" ? "Personal use" : "Find your people")}</CardTitle>
           <Body>
             {standing === "member"
-              ? "You are a member. Your assessments, growth plan and meetings are coming to the app next."
+              ? "Your growth plan and meetings are coming to the app next."
               : standing === "paused"
                 ? "DaveUp has paused access for this organization. Nothing has been deleted. Please speak with its administrator."
                 : "Join your organization to be paired with a discipler, mentor or coach."}
           </Body>
         </Card>
       )}
+      {standing === "member" ? <Row onPress={() => router.push("/assessments")} title="12-area assessment" sub="Your baseline and monthly checks" action="Open" /> : null}
       {others.length ? (
-        <View style={s.others}>
-          <Text style={s.label}>{org ? "Your other organizations" : "Your organizations"}</Text>
+        <>
+          <Label>{org ? "Your other organizations" : "Your organizations"}</Label>
           {others.map((m) => (
-            <Pressable key={m.churchId} accessibilityRole="button" accessibilityLabel={`Open ${m.churchName}`} disabled={busy} onPress={() => void open(m.churchId)} style={({ pressed }) => [s.row, pressed && s.pressed]}>
-              <View style={s.fill}>
-                <Text style={s.name}>{m.churchName}</Text>
-                <Text style={s.about}>{m.suspended ? "Paused" : m.status === "approved" ? m.churchCity : "Waiting for approval"}</Text>
-              </View>
-              <Text style={s.action}>Open</Text>
-            </Pressable>
+            <Row key={m.churchId} disabled={busy} onPress={() => void open(m.churchId)} title={m.churchName} sub={m.suspended ? "Paused" : m.status === "approved" ? m.churchCity : "Waiting for approval"} action="Open" />
           ))}
-        </View>
+        </>
       ) : null}
       <ErrorText>{error}</ErrorText>
       <Button variant={me.memberships.length ? "secondary" : "primary"} disabled={busy} onPress={() => router.push("/join")}>{me.memberships.length ? "Join another organization" : "Join an organization"}</Button>
@@ -57,14 +50,3 @@ export default function Home() {
     </Screen>
   );
 }
-
-const s = StyleSheet.create({
-  fill: { flex: 1 },
-  others: { marginTop: 24, marginBottom: 8, gap: 10 },
-  label: { color: color.muted, fontSize: 14, fontWeight: "600" },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: radius.control, borderWidth: 1, borderColor: color.line, backgroundColor: color.card },
-  pressed: { opacity: 0.7 },
-  name: { color: color.ink, fontSize: 16, fontWeight: "700" },
-  about: { color: color.muted, fontSize: 14, marginTop: 2 },
-  action: { color: color.brandText, fontSize: 14, fontWeight: "600" },
-});
